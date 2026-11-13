@@ -90,7 +90,8 @@ class AppModel {
     var userPersona: UserPersona = UserPersonaStore.load()
 
     /// 内置角色 ID（OC 分叉：3 个原创角色）
-    private static let builtinPersonaIDs = ["oc", "sg", "xo"]
+    private static let importedPersonaIDs = ["shenmei", "kemei", "xiaochai"]
+    private static let builtinPersonaIDs = ["oc", "sg", "xo"] + importedPersonaIDs
 
     /// 全部可选角色 ID = 内置 + 用户自定义(捏人系统)。
     /// 计算属性:自定义角色在角色工坊保存后,切换菜单下次打开即出现。
@@ -497,10 +498,11 @@ class AppModel {
         expressionService.isBlinkEnabled = persona.blinkEnabled ?? true
         clearModelCache()
         ttsService.stop()
+        pendingGreeting = nil
 
         // 切换 TTS 音色（云端 Fish Audio + Apple 兜底的角色化音色）
         ttsService.fishAudioReferenceID = persona.voiceId ?? ""
-        // 自定义角色带声线预设 → 用它;否则按 personaID 走内置预设(oc/sg/xo)
+        // 角色有声线预设就用它，否则按 personaID 走默认配置
         ttsService.appleVoiceProfile = persona.appleVoicePreset.flatMap { .preset(named: $0) }
             ?? .preset(forPersonaID: personaID)
 
@@ -592,6 +594,24 @@ class AppModel {
     var selectedAnimationDisplayName: String {
         currentPersona?.animations.first(where: { $0.fileName == selectedAnimation })?.displayName ?? ""
     }
+
+    #if DEBUG
+    var previewAnimations: [CharacterPersona.AnimationMapping] {
+        guard let persona = currentPersona, Self.importedPersonaIDs.contains(persona.id) else {
+            return []
+        }
+        return persona.animations
+    }
+
+    /// 原地查看烘焙动作，不做导航或座椅对齐。
+    func previewAnimation(_ mapping: CharacterPersona.AnimationMapping) {
+        guard immersiveSpaceState == .open, !isLoadingModel, !movementService.isActive,
+              !performanceService.isPerforming,
+              previewAnimations.contains(where: { $0.fileName == mapping.fileName }) else { return }
+        movementMode = .stationary
+        selectedAnimation = mapping.fileName
+    }
+    #endif
 
     /// 当前是否处于坐姿状态（selectedAnimation 是 kind:"sit" 的动画）
     /// —— 坐姿期间应禁用目光跟随（角色在椅子上旋转很别扭）

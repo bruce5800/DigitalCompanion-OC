@@ -17,6 +17,11 @@ struct APIKeySetupScreen: View {
     @State private var selectedProvider: LLMProvider = .claude
     @State private var claudeKey = ""
     @State private var openAIKey = ""
+    @State private var customName = ""
+    @State private var customAddress = ""
+    @State private var customModel = ""
+    @State private var testing = false
+    @State private var testResult: String?
     @State private var deepSeekKey = ""
     @State private var saved = false
 
@@ -26,7 +31,7 @@ struct APIKeySetupScreen: View {
                 Section {
                     Picker("服务商", selection: $selectedProvider) {
                         ForEach(LLMProvider.allCases) { provider in
-                            Text(provider.displayName).tag(provider)
+                            Text(provider == .openAI ? customProviderLabel : provider.displayName).tag(provider)
                         }
                     }
                 } header: {
@@ -42,11 +47,29 @@ struct APIKeySetupScreen: View {
                         .textInputAutocapitalization(.never)
                 }
 
-                Section("OpenAI") {
-                    SecureField("sk-…", text: $openAIKey)
+                Section("自定义 Provider") {
+                    TextField("名称（如 DeepSeek）", text: $customName)
+                    TextField("API 地址（HTTPS）", text: $customAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                    TextField("模型名称", text: $customModel)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("API Key", text: $openAIKey)
                         .textContentType(.password)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                    Text("需为 OpenAI 兼容格式服务（chat/completions 接口）。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button(testing ? "正在测试…" : "测试连接") {
+                        Task { await testConnection() }
+                    }
+                    .disabled(testing || !customConfiguration.isValid || !hasCustomKey)
+                    if let testResult {
+                        Text(testResult).font(.caption)
+                    }
                 }
 
                 Section("DeepSeek") {
@@ -85,13 +108,31 @@ struct APIKeySetupScreen: View {
     // MARK: - Logic
 
     private var canSave: Bool {
-        !claudeKey.trimmingCharacters(in: .whitespaces).isEmpty
-            || !openAIKey.trimmingCharacters(in: .whitespaces).isEmpty
-            || !deepSeekKey.trimmingCharacters(in: .whitespaces).isEmpty
+        (selectedProvider != .openAI || (customConfiguration.isValid && hasCustomKey))
+            && (!claudeKey.trimmingCharacters(in: .whitespaces).isEmpty
+            || (hasCustomKey && customConfiguration.isValid)
+            || !deepSeekKey.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    private var customConfiguration: CustomProviderConfiguration {
+        CustomProviderConfiguration(name: customName, apiAddress: customAddress, model: customModel)
+    }
+
+    private var customProviderLabel: String {
+        let name = customName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == "OpenAI" ? "自定义接口" : name
+    }
+
+    private var hasCustomKey: Bool {
+        !openAIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func loadExisting() {
         selectedProvider = appModel.selectedProvider
+        let configuration = CustomProviderConfiguration.load()
+        customName = configuration.name
+        customAddress = configuration.apiAddress
+        customModel = configuration.model
         // 只预填非空占位符标记，而不是真 key（安全起见不回显）
         if KeychainService.load(forAccount: KeychainService.claudeAPIKeyAccount) != nil {
             claudeKey = "••••••••"
@@ -112,7 +153,10 @@ struct APIKeySetupScreen: View {
             _ = KeychainService.save(key: c, forAccount: KeychainService.claudeAPIKeyAccount)
         }
         let o = trimmed(openAIKey)
-        if !o.isEmpty, o != "••••••••" {
+        if customConfiguration.isValid {
+            customConfiguration.save()
+        }
+        if customConfiguration.isValid, !o.isEmpty, o != "••••••••" {
             _ = KeychainService.save(key: o, forAccount: KeychainService.openAIAPIKeyAccount)
         }
         let d = trimmed(deepSeekKey)
@@ -122,5 +166,21 @@ struct APIKeySetupScreen: View {
 
         appModel.selectedProvider = selectedProvider
         saved = true
+    }
+
+    private func testConnection() async {
+        let key = openAIKey == "••••••••"
+            ? KeychainService.load(forAccount: KeychainService.openAIAPIKeyAccount)
+            : openAIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let key, !key.isEmpty else { return }
+        testing = true
+        testResult = nil
+        defer { testing = false }
+        do {
+            try await customConfiguration.testConnection(apiKey: key)
+            testResult = "连接成功"
+        } catch {
+            testResult = "连接失败：\(error.localizedDescription)"
+        }
     }
 }

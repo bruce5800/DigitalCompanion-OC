@@ -122,7 +122,11 @@ struct ContentView: View {
                 if appModel.immersiveSpaceState == .open {
                     #if DEBUG
                     if !ScreenshotDemoData.isEnabled {
-                        animationStatus
+                        if appModel.previewAnimations.isEmpty {
+                            animationStatus
+                        } else {
+                            animationPreviewMenu
+                        }
                     }
                     #else
                     animationStatus
@@ -265,6 +269,32 @@ struct ContentView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
     }
+
+    #if DEBUG
+    private var animationPreviewMenu: some View {
+        Menu {
+            ForEach(appModel.previewAnimations, id: \.id) { mapping in
+                Button {
+                    appModel.previewAnimation(mapping)
+                } label: {
+                    let name = mapping.isSit ? "坐姿（不对齐座椅）"
+                        : mapping.isWalk ? "原地步行" : mapping.displayName
+                    if appModel.selectedAnimation == mapping.fileName {
+                        Label(LocalizedStringKey(name), systemImage: "checkmark")
+                    } else {
+                        Text(LocalizedStringKey(name))
+                    }
+                }
+            }
+        } label: {
+            Label("动作预览", systemImage: "figure.stand")
+                .font(.caption)
+        }
+        .menuStyle(.borderlessButton)
+        .disabled(appModel.isLoadingModel)
+        .accessibilityValue(Text(LocalizedStringKey(appModel.selectedAnimationDisplayName)))
+    }
+    #endif
 }
 
 /// Phase 1+2 用的场景扫描调试条：显示扫描状态 + 各类 anchor 计数 + 可视化开关。

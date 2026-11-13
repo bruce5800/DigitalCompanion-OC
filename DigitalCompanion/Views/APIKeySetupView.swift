@@ -17,6 +17,11 @@ struct APIKeySetupView: View {
 
     @State private var claudeKey: String = ""
     @State private var openAIKey: String = ""
+    @State private var customName = ""
+    @State private var customAddress = ""
+    @State private var customModel = ""
+    @State private var testing = false
+    @State private var testResult: String?
     @State private var deepSeekKey: String = ""
     @State private var fishAudioKey: String = ""
     @State private var fishAudioReferenceID: String = ""
@@ -37,7 +42,7 @@ struct APIKeySetupView: View {
                 Section("LLM 服务选择") {
                     Picker("默认服务", selection: $selectedProvider) {
                         ForEach(LLMProvider.allCases) { provider in
-                            Text(provider.displayName).tag(provider)
+                            Text(provider == .openAI ? customProviderLabel : provider.displayName).tag(provider)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -52,13 +57,23 @@ struct APIKeySetupView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Section("OpenAI API Key") {
-                    SecureField("sk-...", text: $openAIKey)
+                Section("自定义 Provider") {
+                    TextField("名称（如 DeepSeek）", text: $customName)
+                    TextField("API 地址（HTTPS）", text: $customAddress)
+                        .autocorrectionDisabled()
+                    TextField("模型名称", text: $customModel)
+                        .autocorrectionDisabled()
+                    SecureField("API Key", text: $openAIKey)
                         .textContentType(.password)
                         .autocorrectionDisabled()
-                    Text("从 platform.openai.com 获取")
+                    Text("需为 OpenAI 兼容格式服务（chat/completions 接口）。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    Button(testing ? "正在测试…" : "测试连接") {
+                        Task { await testConnection() }
+                    }
+                    .disabled(testing || !customConfiguration.isValid || !hasCustomKey)
+                    if let testResult { Text(testResult).font(.caption) }
                 }
 
                 Section("DeepSeek API Key") {
@@ -134,10 +149,27 @@ struct APIKeySetupView: View {
             || KeychainService.load(forAccount: llmAccount) != nil
 
         // Fish Audio Key 不是必须的（会 fallback 到 Apple TTS）
-        return llmReady
+        return llmReady && (selectedProvider != .openAI || customConfiguration.isValid)
+    }
+
+    private var customConfiguration: CustomProviderConfiguration {
+        CustomProviderConfiguration(name: customName, apiAddress: customAddress, model: customModel)
+    }
+
+    private var customProviderLabel: String {
+        let name = customName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == "OpenAI" ? "自定义接口" : name
+    }
+
+    private var hasCustomKey: Bool {
+        !openAIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func loadExistingKeys() {
+        let configuration = CustomProviderConfiguration.load()
+        customName = configuration.name
+        customAddress = configuration.apiAddress
+        customModel = configuration.model
         if KeychainService.load(forAccount: KeychainService.claudeAPIKeyAccount) != nil {
             claudeKey = "••••••••已设置"
         }
@@ -157,6 +189,7 @@ struct APIKeySetupView: View {
 
     private func saveAll() {
         // 保存 LLM Keys
+        if customConfiguration.isValid { customConfiguration.save() }
         if !claudeKey.isEmpty && !claudeKey.hasPrefix("••••") {
             _ = KeychainService.save(key: claudeKey, forAccount: KeychainService.claudeAPIKeyAccount)
         }
@@ -178,5 +211,21 @@ struct APIKeySetupView: View {
         appModel.ttsService.fishAudioReferenceID = fishAudioReferenceID
 
         dismiss()
+    }
+
+    private func testConnection() async {
+        let key = openAIKey.hasPrefix("••••")
+            ? KeychainService.load(forAccount: KeychainService.openAIAPIKeyAccount)
+            : openAIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let key, !key.isEmpty else { return }
+        testing = true
+        testResult = nil
+        defer { testing = false }
+        do {
+            try await customConfiguration.testConnection(apiKey: key)
+            testResult = "连接成功"
+        } catch {
+            testResult = "连接失败：\(error.localizedDescription)"
+        }
     }
 }

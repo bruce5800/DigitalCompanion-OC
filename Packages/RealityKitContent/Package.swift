@@ -28,14 +28,16 @@ let package = Package(
             name: "RealityKitContent",
             dependencies: [],
             resources: [
-                // 三个角色的"共享几何 + 薄动画层"资产集(每角色一个文件夹整体拷贝):
+                // 角色的"共享几何 + 薄动画层"资产集(每角色一个文件夹整体拷贝):
                 //   {c}/{c}_idle.usdc         全量文件(几何+材质+骨架+idle 动画)
                 //   {c}/{c}_{clip}.usdc ×11   薄层(sublayer 引用 idle,仅覆写骨骼动画)
-                //   {c}/{c}_XX.png            共享贴图
-                // 由 tools/vroid_pipeline/05_make_thin_set.py 从全量 USDZ 集生成。
+                //   {c}/*.png, {c}/*.jpg      共享贴图
                 .copy("oc"),
                 .copy("sg"),
                 .copy("xo"),
+                .copy("shenmei"),
+                .copy("kemei"),
+                .copy("xiaochai"),
             ],
             swiftSettings: [
                 .enableUpcomingFeature("MemberImportVisibility")
