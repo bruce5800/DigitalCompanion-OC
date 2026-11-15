@@ -199,7 +199,8 @@ struct ImmersiveView: View {
             return
         }
 
-        character.scale = SIMD3<Float>(repeating: 1.0)
+        // 只缩放模型，保留世界锚点、脚底原点和场景走位的米制坐标。
+        character.scale = SIMD3<Float>(repeating: AppModel.immersiveModelScale(for: fileName))
         character.generateCollisionShapes(recursive: true)
         character.components.set(InputTargetComponent())
 

@@ -89,9 +89,14 @@ class AppModel {
     /// 用户侧 Persona（昵称 + 自我介绍），用于 Prompt 里的 {{user}} 宏
     var userPersona: UserPersona = UserPersonaStore.load()
 
-    /// 内置角色 ID（OC 分叉：3 个原创角色）
+    /// 新角色的导出身高约为 1 m；在沉浸空间中统一放大到约 1.55 m。
     private static let importedPersonaIDs = ["shenmei", "kemei", "xiaochai"]
     private static let builtinPersonaIDs = ["oc", "sg", "xo"] + importedPersonaIDs
+
+    static func immersiveModelScale(for fileName: String) -> Float {
+        // 按正在挂载的资源判断；加载期间角色选择可能已变化。
+        importedPersonaIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
+    }
 
     /// 全部可选角色 ID = 内置 + 用户自定义(捏人系统)。
     /// 计算属性:自定义角色在角色工坊保存后,切换菜单下次打开即出现。
