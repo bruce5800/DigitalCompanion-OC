@@ -45,6 +45,41 @@ struct VisemeSegment {
 /// 文本 → Viseme 时间线的映射器
 enum VisemeMapper {
 
+    /// Short, locally estimated timing for an Apple speech range. Explicit
+    /// pauses close the mouth; the next delegate callback reanchors timing.
+    static func appleSchedule(from text: String) -> [VisemeSegment] {
+        var segments: [VisemeSegment] = []
+        var elapsed: TimeInterval = 0
+        var asciiWord = ""
+        func append(_ viseme: Viseme, _ duration: TimeInterval) {
+            segments.append(VisemeSegment(viseme: viseme, startTime: elapsed, duration: duration))
+            elapsed += duration
+        }
+        func flushWord() {
+            guard !asciiWord.isEmpty else { return }
+            append(visemeForSyllable(asciiWord) ?? .e, min(0.32, 0.08 + Double(asciiWord.count) * 0.03))
+            asciiWord = ""
+        }
+        for char in text {
+            if char.isASCII && (char.isLetter || char.isNumber) {
+                asciiWord.append(char)
+                continue
+            }
+            flushWord()
+            if char.isLetter || char.isNumber {
+                append(visemeForSyllable(toPinyin(String(char))) ?? .e, 0.17)
+            } else if "。？！!?；;…\n".contains(char) {
+                append(.closed, 0.19)
+            } else if "，、,:：".contains(char) {
+                append(.closed, 0.11)
+            } else if char == "." {
+                append(.closed, 0.13)
+            }
+        }
+        flushWord()
+        return segments
+    }
+
     /// 把文本转成拼音（无声调），用于后续提取韵母
     /// 例："你好" -> "ni hao"
     static func toPinyin(_ text: String) -> String {

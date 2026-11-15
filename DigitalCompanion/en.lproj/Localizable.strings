@@ -145,3 +145,11 @@
 "备选角色" = "Alternate Characters";
 "显示旧版角色" = "Show Classic Characters";
 "显示克姐、深哥和小欧。使用同一 Apple 账户时，此设置通过 iCloud 同步。" = "Shows Ke, Shen, and Ou. This setting syncs via iCloud when both devices use the same Apple Account.";
+"Apple 本地语音" = "Apple On-Device Voice";
+"本地普通话音色" = "On-Device Mandarin Voice";
+"优质" = "Premium";
+"增强" = "Enhanced";
+"标准" = "Standard";
+"试听当前角色" = "Preview Current Character";
+"停止朗读" = "Stop Speaking";
+"未配置 Fish Audio 时使用本地语音。可在头显的辅助功能设置中下载增强语音。" = "Uses an on-device voice when Fish Audio is not configured. You can download enhanced voices in your headset’s Accessibility settings.";

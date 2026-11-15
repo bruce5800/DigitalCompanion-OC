@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AVFoundation
 import CompanionCore
 
 /// API Key 设置界面，支持 Claude、OpenAI、DeepSeek 和 Fish Audio
@@ -105,6 +106,38 @@ struct APIKeySetupView: View {
                     .pickerStyle(.segmented)
                 }
 
+                Section {
+                    if let voice = appModel.ttsService.localMandarinVoice {
+                        LabeledContent("本地普通话音色") {
+                            VStack(alignment: .trailing) {
+                                Text(voice.name)
+                                switch voice.quality {
+                                case .premium: Text("优质").foregroundStyle(.secondary)
+                                case .enhanced: Text("增强").foregroundStyle(.secondary)
+                                default: Text("标准").foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    Button {
+                        if appModel.ttsService.isSpeaking {
+                            appModel.ttsService.stop()
+                        } else {
+                            appModel.ttsService.previewAppleVoice(applePreviewLine)
+                        }
+                    } label: {
+                        if appModel.ttsService.isSpeaking {
+                            Label("停止朗读", systemImage: "stop.fill")
+                        } else {
+                            Label("试听当前角色", systemImage: "speaker.wave.2")
+                        }
+                    }
+                } header: {
+                    Text("Apple 本地语音")
+                } footer: {
+                    Text("未配置 Fish Audio 时使用本地语音。可在头显的辅助功能设置中下载增强语音。")
+                }
+
                 if selectedTTSEngine == .fishAudio {
                     Section("Fish Audio 设置") {
                         SecureField("API Key", text: $fishAudioKey)
@@ -144,6 +177,15 @@ struct APIKeySetupView: View {
             .onAppear {
                 loadExistingKeys()
             }
+        }
+    }
+
+    private var applePreviewLine: String {
+        switch appModel.currentPersona?.id {
+        case "shenmei": return "嗨，我是深妹！要不要交换一件今天的小事？"
+        case "kemei": return "你好，我是克妹。别着急，我们慢慢聊。"
+        case "xiaochai": return "我是小柴。想说就说吧……我听着呢。"
+        default: return "你好。想聊聊今天过得怎么样吗？"
         }
     }
 

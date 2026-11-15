@@ -55,6 +55,8 @@
 
 Vision Pro 使用的 `RealityKitContent` 位于本仓库的 `Packages/RealityKitContent/`。首次运行时按 Xcode 提示解析本地包。要使用完整 AI 对话，请在应用设置中填写你自己的服务商 API Key；**不要将密钥写入代码或提交到仓库**。
 
+Vision Pro 未配置 Fish Audio 时直接使用 Apple 本地语音。可在应用设置中的「Apple 本地语音」查看实际选中的普通话音色并试听当前角色；如果设备只安装了标准音色，可在系统辅助功能的语音设置中下载增强音色。
+
 ## 隐私与支持
 
 聊天内容会发送给你选择的 AI 服务商以生成回复；使用 Fish Audio 云端语音时，待播报文字会发送给 Fish Audio。密钥保存在设备钥匙串中。对话与记忆优先使用用户自己的 iCloud Documents，无法使用时保存在当前设备。

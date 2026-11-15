@@ -49,7 +49,28 @@ struct AppleVoiceProfile {
         customChoices.first { $0.id == name }?.profile
     }
 
-    static func preset(forPersonaID id: String) -> AppleVoiceProfile {
+    static func resolved(for persona: CharacterPersona) -> AppleVoiceProfile {
+        switch persona.id {
+        case "shenmei":
+            return chineseFemale(pitch: 1.07, speed: 1.00)
+        case "kemei":
+            return chineseFemale(pitch: 0.97, speed: 0.90)
+        case "xiaochai":
+            return chineseFemale(pitch: 1.015, speed: 0.94)
+        default:
+            if let name = persona.appleVoicePreset, let profile = preset(named: name) {
+                return profile
+            }
+            return preset(forPersonaID: persona.id)
+        }
+    }
+
+    private static func chineseFemale(pitch: Float, speed: Float) -> AppleVoiceProfile {
+        AppleVoiceProfile(pitch: pitch, rate: AVSpeechUtteranceDefaultSpeechRate * speed,
+                          preferredGender: .female)
+    }
+
+    private static func preset(forPersonaID id: String) -> AppleVoiceProfile {
         switch id {
         case "oc":  // 克姐 — 知性姐姐：女声，沉稳、略慢
             return AppleVoiceProfile(pitch: 0.97,
@@ -88,6 +109,9 @@ class TTSService: NSObject {
 
     private let synthesizer = AVSpeechSynthesizer()
     private var audioPlayer: AVAudioPlayer?
+    @ObservationIgnored private var activeUtteranceID: ObjectIdentifier?
+    @ObservationIgnored private var fishRequest: Task<Void, Never>?
+    @ObservationIgnored private var requestID = UUID()
 
     /// 等待本次朗读结束的订阅者；isSpeaking 转 false 时一并唤醒
     private var completionContinuations: [CheckedContinuation<Void, Never>] = []
@@ -108,6 +132,7 @@ class TTSService: NSObject {
 
     /// 内部：朗读结束（无论来源），置位 + 唤醒等待方
     private func finishSpeaking() {
+        activeUtteranceID = nil
         guard isSpeaking else {
             // 已是 false，仍然可能有残留等待者（极罕见，防御式处理）
             let pending = completionContinuations
@@ -124,6 +149,15 @@ class TTSService: NSObject {
 
     /// 朗读文本
     func speak(_ text: String, language: String = "zh-CN") {
+        beginSpeaking(text, language: language, preferApple: false)
+    }
+
+    /// Always demonstrate the current character's local voice, even with a Fish key configured.
+    func previewAppleVoice(_ text: String) {
+        beginSpeaking(text, language: "zh-CN", preferApple: true)
+    }
+
+    private func beginSpeaking(_ text: String, language: String, preferApple: Bool) {
         stop()
 
         // 剥离括号里的动作/神态描写（"剧本注释"），TTS 不读、口型也不按它走
@@ -132,17 +166,16 @@ class TTSService: NSObject {
 
         isSpeaking = true
 
-        // 先根据文本生成 viseme 时间线（无时长时按估算 180ms/字）
-        // Fish Audio 模式下拿到真实音频后会在 startMetering 里用 player.duration 重新校准
-        lipSyncService?.setTextSchedule(spoken, totalDuration: nil)
-
-        switch engine {
-        case .apple:
+        // A missing Fish key is the normal local path, not a request failure.
+        guard !preferApple, engine == .fishAudio,
+              let key = KeychainService.load(forAccount: KeychainService.fishAudioAPIKeyAccount)?
+                .trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
             speakWithApple(spoken, language: language)
-        case .fishAudio:
-            Task {
-                await speakWithFishAudio(spoken)
-            }
+            return
+        }
+        let id = requestID
+        fishRequest = Task { [weak self] in
+            await self?.speakWithFishAudio(spoken, apiKey: key, language: language, requestID: id)
         }
     }
 
@@ -156,7 +189,10 @@ class TTSService: NSObject {
             "\\[[^\\]]*\\]",  // 方括号
             "\\*[^\\*]*\\*"   // *...*
         ]
-        var cleaned = text
+        // Read the display label of Markdown links, not the URL or brackets.
+        var cleaned = text.replacingOccurrences(
+            of: "\\[([^\\]\\n]+)\\]\\(https?://[^\\s)]+\\)", with: "$1",
+            options: .regularExpression)
         for pattern in patterns {
             cleaned = cleaned.replacingOccurrences(
                 of: pattern,
@@ -164,9 +200,9 @@ class TTSService: NSObject {
                 options: .regularExpression
             )
         }
-        // 去掉连续空白（全角/半角）并 trim
+        // 折叠横向空白；保留换行让本地语音处理句间停顿。
         cleaned = cleaned.replacingOccurrences(
-            of: "[\\s\\u3000]+",
+            of: "[ \\t\\u3000]+",
             with: " ",
             options: .regularExpression
         )
@@ -175,6 +211,10 @@ class TTSService: NSObject {
 
     /// 停止朗读
     func stop() {
+        requestID = UUID()
+        fishRequest?.cancel()
+        fishRequest = nil
+        activeUtteranceID = nil
         synthesizer.stopSpeaking(at: .immediate)
         audioPlayer?.stop()
         audioPlayer = nil
@@ -193,53 +233,58 @@ class TTSService: NSObject {
            let v = AVSpeechSynthesisVoice(identifier: id) {
             return v
         }
-        let two = String(language.prefix(2)).lowercased()
-        var candidates = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.lowercased().hasPrefix(two) }
-        if gender != .unspecified {
-            let matched = candidates.filter { $0.gender == gender }
-            if !matched.isEmpty { candidates = matched }
-        }
-        func rank(_ q: AVSpeechSynthesisVoiceQuality) -> Int {
-            switch q {
-            case .premium:  return 3
-            case .enhanced: return 2
-            default:        return 1
+        return AVSpeechSynthesisVoice.speechVoices()
+            .compactMap { voice -> (voice: AVSpeechSynthesisVoice, score: Int)? in
+                guard let locale = AppleSpeechText.localeRank(voice.language, for: language) else { return nil }
+                let genderMatch = gender != .unspecified && voice.gender == gender ? 1 : 0
+                return (voice, locale * 100 + genderMatch * 10 + voice.quality.rawValue)
             }
-        }
-        return candidates.max { rank($0.quality) < rank($1.quality) }
+            .sorted {
+                if $0.score != $1.score { return $0.score > $1.score }
+                return $0.voice.identifier < $1.voice.identifier
+            }
+            .first?.voice
             ?? AVSpeechSynthesisVoice(language: language)
     }
 
+    var localMandarinVoice: AVSpeechSynthesisVoice? {
+        Self.bestVoice(language: "zh-CN", identifier: appleVoiceProfile.voiceIdentifier,
+                       gender: appleVoiceProfile.preferredGender)
+    }
+
     private func speakWithApple(_ text: String, language: String) {
+        let spoken = AppleSpeechText.prepare(text)
+        guard spoken.contains(where: { $0.isLetter || $0.isNumber }) else {
+            finishSpeaking()
+            return
+        }
         let profile = appleVoiceProfile
-        let utterance = AVSpeechUtterance(string: text)
+        let utterance = AVSpeechUtterance(string: spoken)
         utterance.voice = Self.bestVoice(language: language,
                                          identifier: profile.voiceIdentifier,
                                          gender: profile.preferredGender)
         utterance.rate = profile.rate
         utterance.pitchMultiplier = profile.pitch
         utterance.volume = 1.0
+        activeUtteranceID = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
-        // Apple TTS 无法读取振幅，用节律型伪振幅驱动口型
-        lipSyncService?.startFallback()
     }
 
     // MARK: - Fish Audio TTS
 
-    private func speakWithFishAudio(_ text: String) async {
-        guard let apiKey = KeychainService.load(forAccount: KeychainService.fishAudioAPIKeyAccount) else {
-            print("❌ Fish Audio API Key 未设置，回退到 Apple TTS")
-            speakWithApple(text, language: "zh-CN")
-            return
-        }
-
+    private func speakWithFishAudio(_ text: String, apiKey: String, language: String,
+                                    requestID id: UUID) async {
+        guard requestID == id, !Task.isCancelled else { return }
+        defer { if requestID == id { fishRequest = nil } }
         do {
             let audioData = try await requestFishAudio(text: text, apiKey: apiKey)
+            guard requestID == id, !Task.isCancelled else { return }
+            lipSyncService?.setTextSchedule(text, totalDuration: nil)
             try playAudioData(audioData)
         } catch {
-            print("❌ Fish Audio 请求失败: \(error)，回退到 Apple TTS")
-            speakWithApple(text, language: "zh-CN")
+            guard requestID == id, !Task.isCancelled else { return }
+            print("⚠️ Fish Audio 朗读失败，使用 Apple 内置语音")
+            speakWithApple(text, language: language)
         }
     }
 
@@ -284,7 +329,10 @@ class TTSService: NSObject {
         let player = try AVAudioPlayer(data: data)
         player.delegate = self
         audioPlayer = player
-        player.play()
+        guard player.play() else {
+            audioPlayer = nil
+            throw TTSError.playbackFailed
+        }
         // print("🔊 Fish Audio 开始播放（\(data.count) 字节），启动振幅驱动口型")
         // Fish Audio 模式：用真实音频振幅驱动口型
         lipSyncService?.startMetering(player: player)
@@ -294,16 +342,38 @@ class TTSService: NSObject {
 // MARK: - AVSpeechSynthesizerDelegate
 
 extension TTSService: AVSpeechSynthesizerDelegate {
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        let text = utterance.speechString
         Task { @MainActor in
+            guard self.activeUtteranceID == id else { return }
+            self.lipSyncService?.startAppleSpeech(text: text)
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
+                                      willSpeakRangeOfSpeechString range: NSRange,
+                                      utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        let text = utterance.speechString
+        guard let slice = Range(range, in: text) else { return }
+        let segment = String(text[slice])
+        Task { @MainActor in
+            guard self.activeUtteranceID == id else { return }
+            self.lipSyncService?.syncAppleSpeechRange(segment)
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            guard self.activeUtteranceID == id else { return }
             self.finishSpeaking()
         }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        Task { @MainActor in
-            self.finishSpeaking()
-        }
+        speechSynthesizer(synthesizer, didFinish: utterance)
     }
 }
 
@@ -311,9 +381,16 @@ extension TTSService: AVSpeechSynthesizerDelegate {
 
 extension TTSService: AVAudioPlayerDelegate {
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let id = ObjectIdentifier(player)
         Task { @MainActor in
+            guard self.audioPlayer.map(ObjectIdentifier.init) == id else { return }
+            self.audioPlayer = nil
             self.finishSpeaking()
         }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+        audioPlayerDidFinishPlaying(player, successfully: false)
     }
 }
 
@@ -321,11 +398,13 @@ extension TTSService: AVAudioPlayerDelegate {
 
 enum TTSError: LocalizedError {
     case invalidResponse
+    case playbackFailed
     case apiError(statusCode: Int, message: String)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "TTS 服务无响应"
+        case .playbackFailed: return "无法播放语音"
         case .apiError(let code, let msg): return "TTS 错误 (\(code)): \(msg)"
         }
     }

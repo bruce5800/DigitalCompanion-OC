@@ -523,9 +523,7 @@ class AppModel {
 
         // 切换 TTS 音色（云端 Fish Audio + Apple 兜底的角色化音色）
         ttsService.fishAudioReferenceID = persona.voiceId ?? ""
-        // 角色有声线预设就用它，否则按 personaID 走默认配置
-        ttsService.appleVoiceProfile = persona.appleVoicePreset.flatMap { .preset(named: $0) }
-            ?? .preset(forPersonaID: personaID)
+        ttsService.appleVoiceProfile = .resolved(for: persona)
 
         // 设为第一个动画
         if let first = persona.animations.first {

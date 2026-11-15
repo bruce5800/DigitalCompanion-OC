@@ -37,8 +37,9 @@ class LipSyncService {
     private var meterTimer: Timer?
     private weak var audioPlayer: AVAudioPlayer?
 
-    private var fallbackTimer: Timer?
-    private var fallbackPhase: Float = 0
+    private var appleSpeechTimer: Timer?
+    private var appleSchedule: [VisemeSegment] = []
+    private var appleSpeechStart: TimeInterval = 0
 
     /// 当前文本的 viseme 时间线
     private var schedule: [VisemeSegment] = []
@@ -54,7 +55,6 @@ class LipSyncService {
 
     /// 在说话开始前调用，设置文本 + 预估总时长
     /// - 对 Fish Audio：totalDuration 可在获得 audioPlayer 后从 player.duration 取精确值
-    /// - 对 Apple TTS：先用估算，开始说话时再设 scheduleStartTime
     func setTextSchedule(_ text: String, totalDuration: TimeInterval?) {
         schedule = VisemeMapper.schedule(from: text, totalDuration: totalDuration)
         scheduleStartTime = nil
@@ -107,8 +107,9 @@ class LipSyncService {
         scheduleStartTime = Date()
 
         meterTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.tickMetering()
+                self.tickMetering()
             }
         }
     }
@@ -129,27 +130,42 @@ class LipSyncService {
         onLipSyncUpdate?(mouthOpenness, currentViseme)
     }
 
-    // MARK: - Apple TTS 回退模式
+    // MARK: - Apple TTS（按系统朗读范围校准）
 
-    func startFallback() {
+    func startAppleSpeech(text: String) {
         stop()
-        fallbackPhase = 0
-        scheduleStartTime = Date()
+        appleSchedule = VisemeMapper.appleSchedule(from: text)
+        appleSpeechStart = ProcessInfo.processInfo.systemUptime
 
-        fallbackTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        appleSpeechTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.tickFallback()
+                self.tickAppleSpeech()
             }
         }
     }
 
-    private func tickFallback() {
-        fallbackPhase += 0.15
-        let base = (sin(fallbackPhase) * 0.35 + sin(fallbackPhase * 2.3) * 0.2) + 0.45
-        let jitter = Float.random(in: -0.08...0.08)
-        let target = max(0, min(1, base + jitter))
+    func syncAppleSpeechRange(_ text: String) {
+        guard appleSpeechTimer != nil else { return }
+        appleSchedule = VisemeMapper.appleSchedule(from: text)
+        appleSpeechStart = ProcessInfo.processInfo.systemUptime
+        tickAppleSpeech()
+    }
+
+    private func tickAppleSpeech() {
+        guard appleSpeechTimer != nil else { return }
+        let elapsed = ProcessInfo.processInfo.systemUptime - appleSpeechStart
+        guard let segment = appleSchedule.first(where: { elapsed >= $0.startTime && elapsed < $0.endTime }),
+              segment.viseme != .closed else {
+            fadeOut()
+            if mouthOpenness == 0 { currentViseme = nil }
+            return
+        }
+        let phase = (elapsed - segment.startTime) / segment.duration
+        // Estimate a gentle syllable envelope; never pretend this is measured audio.
+        let target = Float(sin(.pi * phase)) * 0.66
+        currentViseme = segment.viseme
         mouthOpenness = mouthOpenness * (1 - smoothing) + target * smoothing
-        updateCurrentViseme()
         onLipSyncUpdate?(mouthOpenness, currentViseme)
     }
 
@@ -158,8 +174,9 @@ class LipSyncService {
     func stop() {
         meterTimer?.invalidate()
         meterTimer = nil
-        fallbackTimer?.invalidate()
-        fallbackTimer = nil
+        appleSpeechTimer?.invalidate()
+        appleSpeechTimer = nil
+        appleSchedule = []
         audioPlayer = nil
         scheduleStartTime = nil
         currentViseme = nil
@@ -192,8 +209,9 @@ class LipSyncService {
         currentViseme = Self.singingVisemePattern[0]
 
         meterTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.tickCurve()
+                self.tickCurve()
             }
         }
     }
