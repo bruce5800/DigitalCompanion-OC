@@ -101,7 +101,7 @@ class AppModel {
     /// 计算属性:自定义角色在角色工坊保存后,切换菜单下次打开即出现。
     var availablePersonaIDs: [String] {
         #if DEBUG
-        let showLegacy = ScreenshotDemoData.isEnabled || characterPreferences.showsLegacyCharacters
+        let showLegacy = !ScreenshotDemoData.isEnabled && characterPreferences.showsLegacyCharacters
         #else
         let showLegacy = characterPreferences.showsLegacyCharacters
         #endif
@@ -166,17 +166,11 @@ class AppModel {
         }
         #if DEBUG
         if ScreenshotDemoData.isEnabled {
-            userPersona = EnglishScreenshotDemoData.isEnabled
-                ? EnglishScreenshotDemoData.userPersona
-                : ScreenshotDemoData.userPersona
-            currentPersona = CharacterPersona.load(named: ScreenshotDemoData.personaID ?? "oc")
+            userPersona = ScreenshotDemoData.userPersona
+            currentPersona = CharacterPersona.load(named: ScreenshotDemoData.personaID)
             selectedAnimation = currentPersona?.animations.first?.fileName ?? ""
             Task { @MainActor in
-                if EnglishScreenshotDemoData.isEnabled {
-                    await EnglishScreenshotDemoData.install(into: storage)
-                } else {
-                    await ScreenshotDemoData.install(into: storage)
-                }
+                await ScreenshotDemoData.install(into: storage)
                 if let persona = currentPersona {
                     await chatService.activate(
                         persona: persona,
@@ -301,6 +295,9 @@ class AppModel {
 
     /// ImmersiveSpace 打开后由 App 调用：播挂起的开场白 + 启动场景扫描
     func onImmersiveSpaceOpened() {
+        #if DEBUG
+        if ScreenshotDemoData.isEnabled { return }
+        #endif
         Task { await sceneService.start() }
 
         guard let greeting = pendingGreeting, isTTSEnabled else {

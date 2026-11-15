@@ -57,10 +57,15 @@ struct ImmersiveView: View {
             // 截图演示：人物站在聊天窗右侧，避免遮住对话内容。
             let screenshotRoute = ScreenshotDemoData.isEnabled ? ScreenshotDemoData.route : nil
             switch screenshotRoute {
-            case "immersive", "gesture-guide":
-                anchor.position = SIMD3<Float>(0.85, 0, -2.0)
+            case "hero":
+                anchor.position = SIMD3<Float>(0.74, 0.37, -1.78)
+                anchor.orientation = simd_quatf(angle: -0.83, axis: [0, 1, 0])
+            case "immersive", "gesture-guide", "conversation":
+                anchor.position = SIMD3<Float>(0.86, 0.05, -2.06)
+                anchor.orientation = simd_quatf(angle: -0.20, axis: [0, 1, 0])
             case "movement":
-                anchor.position = SIMD3<Float>(-0.75, 0.25, -2.3)
+                anchor.position = SIMD3<Float>(0.85, 0.43, -2.08)
+                anchor.orientation = simd_quatf(angle: -0.25, axis: [0, 1, 0])
             default:
                 anchor.position = SIMD3<Float>(0, 0, -2.0)
             }
@@ -100,6 +105,9 @@ struct ImmersiveView: View {
             loadedAnimationName = appModel.selectedAnimation
 
             // 启动 ARKit 追踪
+            #if DEBUG
+            if ScreenshotDemoData.isEnabled { return }
+            #endif
             Task {
                 await appModel.trackingService.startTracking()
             }

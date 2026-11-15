@@ -43,7 +43,7 @@ final class PhoneAppModel {
 
     var availablePersonaIDs: [String] {
         #if DEBUG
-        let showLegacy = ScreenshotDemoData.isEnabled || characterPreferences.showsLegacyCharacters
+        let showLegacy = !ScreenshotDemoData.isEnabled && characterPreferences.showsLegacyCharacters
         #else
         let showLegacy = characterPreferences.showsLegacyCharacters
         #endif
@@ -85,16 +85,10 @@ final class PhoneAppModel {
         }
         #if DEBUG
         if ScreenshotDemoData.isEnabled {
-            userPersona = EnglishScreenshotDemoData.isEnabled
-                ? EnglishScreenshotDemoData.userPersona
-                : ScreenshotDemoData.userPersona
-            currentPersona = CharacterPersona.load(named: ScreenshotDemoData.personaID ?? "oc")
+            userPersona = ScreenshotDemoData.userPersona
+            currentPersona = CharacterPersona.load(named: ScreenshotDemoData.personaID)
             Task { @MainActor in
-                if EnglishScreenshotDemoData.isEnabled {
-                    await EnglishScreenshotDemoData.install(into: storage)
-                } else {
-                    await ScreenshotDemoData.install(into: storage)
-                }
+                await ScreenshotDemoData.install(into: storage)
                 if let persona = currentPersona {
                     await chatService.activate(
                         persona: persona,

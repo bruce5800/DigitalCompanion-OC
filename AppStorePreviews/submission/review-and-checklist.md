@@ -46,17 +46,17 @@ App 信息中的副标题也为空；年龄分级、内容权利、销售范围�
 | 炉边·随身 | `../zh-Hans/iPhone/04-your-avatar.png` | 1320×2868 |
 | 炉边·随身 | `../zh-Hans/iPhone/05-remembers.png` | 1320×2868 |
 | 炉边 | `../zh-Hans/VisionPro/01-spatial-chat.png` | 3840×2160 |
-| 炉边 | `../zh-Hans/VisionPro/02-companion-oc.png` | 3840×2160 |
-| 炉边 | `../zh-Hans/VisionPro/03-companion-sg.png` | 3840×2160 |
-| 炉边 | `../zh-Hans/VisionPro/04-companion-xo.png` | 3840×2160 |
+| 炉边 | `../zh-Hans/VisionPro/02-companion-kemei.png` | 3840×2160 |
+| 炉边 | `../zh-Hans/VisionPro/03-companion-xiaochai.png` | 3840×2160 |
+| 炉边 | `../zh-Hans/VisionPro/04-companion-shenmei.png` | 3840×2160 |
 | 炉边 | `../zh-Hans/VisionPro/05-gesture-interaction.png` | 3840×2160 |
 | 炉边 | `../zh-Hans/VisionPro/06-character-workshop.png` | 3840×2160 |
 | 炉边 | `../zh-Hans/VisionPro/07-movement-modes.png` | 3840×2160 |
 
-以上是简体中文本地化素材。英文版也已生成 `../en/iPhone/01-listens.png` 至 `05-remembers.png`（5 张）和 `../en/VisionPro/01-spatial-chat.png` 至 `07-movement-modes.png`（7 张）。英文角色工坊使用手动取景的 `../en/VisionPro/06-avatar-studio-raw.jpeg`。上传最终合成图，不上传 `*-raw.png` 或 `*-raw.jpeg`。App Store Connect 每个设备尺寸可上传 1–10 张；按实际页面提示选择槽位。iPhone 原版 1320×2868 成品属于“带灵动岛的大屏”尺寸；现已额外生成 `../zh-Hans/iPhone-6.3/` 与 `../en/iPhone-6.3/` 各 5 张 1206×2622 成品，可用于当前网页默认的“中屏”槽位。visionOS 槽位接受 3840×2160。尺寸标准：[Apple Screenshot Specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)。
+以上是简体中文本地化素材。英文版也已生成 `../en/iPhone/01-listens.png` 至 `05-remembers.png`（5 张）和 `../en/VisionPro/01-spatial-chat.png` 至 `07-movement-modes.png`（7 张）。Vision Pro 中英文首图均为深妹与空间聊天窗口同框的截图，上传时保持 `01-spatial-chat.png` 排在第一。上传最终合成图，不上传 `*-raw.png` 或 `*-raw.jpeg`。App Store Connect 每个设备尺寸可上传 1–10 张；按实际页面提示选择槽位。iPhone 原版 1320×2868 成品属于“带灵动岛的大屏”尺寸；现已额外生成 `../zh-Hans/iPhone-6.3/` 与 `../en/iPhone-6.3/` 各 5 张 1206×2622 成品，可用于当前网页默认的“中屏”槽位。visionOS 槽位接受 3840×2160。尺寸标准：[Apple Screenshot Specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)。
 手势图展示的是模拟器中的操作引导页和预置挥手动画，不是模拟器成功识别手势的画面；手势识别须在 Vision Pro 真机验证。移动模式图展示“自主”已选中及预置坐姿动画；模拟器不支持真实空间平面检测，自动寻座与移动效果须在 Vision Pro 真机确认。
 
-中英文角色工坊图均使用手动调整取景的模拟器截图，人物脚部和地面关系已由开发者复核。两张原图右下角仍有模拟器操作控件；英文图的页签文字也有截断，正式上传前建议换成隐藏控件、使用最新英文 UI 构建的截图。
+中英文角色工坊图已用当前构建重拍，展示角色工坊里的自定义底模，不是内置聊天角色。所有截图使用独立的 Debug 演示数据；新截图只更新了本地文件，未上传 App Store Connect。
 
 ## 上架前待办
 

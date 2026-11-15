@@ -18,7 +18,7 @@
 
 <table>
   <tr>
-    <td><a href="AppStorePreviews/zh-Hans/VisionPro/02-companion-oc.png"><img src="AppStorePreviews/zh-Hans/VisionPro/02-companion-oc.png" alt="Vision Pro 空间角色对话" width="460"></a></td>
+    <td><a href="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png"><img src="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png" alt="Vision Pro 空间角色对话" width="460"></a></td>
     <td><a href="AppStorePreviews/zh-Hans/VisionPro/05-gesture-interaction.png"><img src="AppStorePreviews/zh-Hans/VisionPro/05-gesture-interaction.png" alt="Vision Pro 手势互动" width="460"></a></td>
   </tr>
   <tr>
@@ -29,7 +29,7 @@
 
 [查看全部中文预览图](AppStorePreviews/zh-Hans/) · [查看全部英文预览图](AppStorePreviews/en/)
 
-> 预览图使用模拟器和仅在 Debug 构建中启用的演示数据；图中的对话不是实时 AI 回复。Vision Pro 的真实手势识别和空间寻座需要在设备上体验。部分工坊预览图仍带有模拟器操作控件，正式上架前需复核。
+> 预览图使用模拟器和仅在 Debug 构建中启用的演示数据；图中的对话不是实时 AI 回复。Vision Pro 的真实手势识别和空间寻座需要在设备上体验。Vision Pro 首图使用深妹和聊天窗口同框的模拟器截图。
 
 ## 主要功能
 

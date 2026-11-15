@@ -81,7 +81,7 @@ private struct ScreenshotMemoryDetailRoot: View {
     }
 
     private func loadSnapshot() async {
-        let personaID = ScreenshotDemoData.personaID ?? "oc"
+        let personaID = ScreenshotDemoData.personaID
         for _ in 0..<20 {
             if let loaded = try? await appModel.storage.loadChatSnapshot(personaID: personaID) {
                 snapshot = loaded

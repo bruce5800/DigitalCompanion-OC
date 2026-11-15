@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compose App Store-ready screenshots from deterministic simulator captures."""
 
+import argparse
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -9,8 +10,6 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent
 PHONE_DIR = ROOT / "zh-Hans" / "iPhone"
 VISION_DIR = ROOT / "zh-Hans" / "VisionPro"
-EN_PHONE_DIR = ROOT / "en" / "iPhone"
-EN_VISION_DIR = ROOT / "en" / "VisionPro"
 ICON_PATH = ROOT.parent / "DigitalCompanionPhone" / "Assets.xcassets" / "AppIcon.appiconset" / "AppIcon1024.png"
 FONT_PATH = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 
@@ -67,8 +66,9 @@ def compose_phone(source_name: str, output_name: str, headline: str, subtitle: s
     draw.text((90, 424), subtitle, font=font(34), fill=(126, 79, 72))
 
     source = Image.open(directory / source_name)
-    card_size = (1120, round(source.height * 1120 / source.width))
-    x, y = 100, 540
+    card_width = 1030
+    card_size = (card_width, round(source.height * card_width / source.width))
+    x, y = (width - card_width) // 2, 535
     shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     shadow_draw = ImageDraw.Draw(shadow)
     shadow_draw.rounded_rectangle((x, y + 18, x + card_size[0], y + card_size[1] + 18), radius=72, fill=(103, 52, 47, 60))
@@ -90,74 +90,93 @@ def compose_vision(source_name: str, output_name: str, headline: str, subtitle: 
                    directory: Path = VISION_DIR, brand: str = "炉边"):
     source = Image.open(directory / source_name).convert("RGBA")
     if source.size != (3840, 2160):
-        source = source.resize((3840, 2160), Image.Resampling.LANCZOS)
+        raise ValueError(f"Expected a native 3840×2160 Vision Pro capture: {source_name}")
+    hero = source_name == "01-hero-raw.png"
+    workshop = source_name == "06-avatar-studio-raw.png"
+    if hero:
+        # Crop room margins only; keep the actual chat and character together.
+        source = source.crop((550, 270, 3750, 2070)).resize(source.size, Image.Resampling.LANCZOS)
     canvas = source.copy()
 
-    # Warm translucent title card; preserves the actual spatial UI and environment.
+    # Keep the caption on the left, clear of the app controls and character.
+    if hero:
+        left, top, right, bottom = 78, 85, 1085, 620
+        logo, heading, sub = 86, 121, 42
+    elif workshop:
+        left, top, right, bottom = 145, 124, 1330, 670
+        logo, heading, sub = 90, 80, 36
+    else:
+        left, top, right, bottom = 145, 124, 1490, 670
+        logo, heading, sub = 90, 80, 36
+
     panel = Image.new("RGBA", source.size, (0, 0, 0, 0))
-    panel_draw = ImageDraw.Draw(panel)
-    card_right = 1350 if source_name == "06-avatar-studio-raw.jpeg" else 1760
-    panel_draw.rounded_rectangle((150, 130, card_right, 680), radius=72, fill=(255, 242, 226, 226), outline=(255, 255, 255, 150), width=3)
+    ink = (91, 49, 44)
+    ImageDraw.Draw(panel).rounded_rectangle(
+        (left, top, right, bottom), radius=62,
+        fill=(255, 242, 226, 235), outline=(255, 255, 255, 165), width=3
+    )
     shadow = Image.new("RGBA", source.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle((150, 150, card_right, 700), radius=72, fill=(71, 40, 37, 65))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(30))
-    canvas.alpha_composite(shadow)
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (left, top + 18, right, bottom + 18), radius=62, fill=(71, 40, 37, 65)
+    )
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(30)))
     canvas.alpha_composite(panel)
 
     draw = ImageDraw.Draw(canvas)
-    ink = (91, 49, 44)
-    draw_brand(draw, canvas, 220, 190, 96, ink, brand)
-    draw.multiline_text((220, 340), headline, font=font(86, True), fill=ink, spacing=12)
-    draw.text((222, 565), subtitle, font=font(38), fill=(126, 79, 72))
-    canvas.convert("RGB").save(directory / output_name, quality=96)
+    x = left + 62
+    draw_brand(draw, canvas, x, top + 54, logo, ink, brand)
+    draw.multiline_text((x, top + 180), headline, font=font(heading, True), fill=ink, spacing=10)
+    draw.text((x, bottom - 96), subtitle, font=font(sub), fill=(126, 79, 72))
+    canvas.convert("RGB").save(directory / output_name)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path, default=ROOT, help="root containing the captured locale folders")
+    root = parser.parse_args().directory
     phone_specs = [
         ("01-chat-raw.png", "01-listens.png", "随时有人，\n认真听你说", "从一句“今天有点累”开始。"),
-        ("02-chat-sg-raw.png", "02-thinks-with-you.png", "不只回应，\n也陪你理清思绪", "把压力拆小一点，把下一步看清一点。"),
-        ("03-chat-xo-raw.png", "03-small-joys.png", "把平凡日子，\n聊成小期待", "不同性格，陪你度过不同心情。"),
+        ("02-chat-kemei-raw.png", "02-thinks-with-you.png", "不只回应，\n也陪你理清思绪", "把压力拆小一点，把下一步看清一点。"),
+        ("03-chat-xiaochai-raw.png", "03-small-joys.png", "把平凡日子，\n聊成小期待", "不同性格，陪你度过不同心情。"),
         ("04-profile-raw.png", "04-your-avatar.png", "选择属于你的样子", "原创头像，让每一次对话更像你。"),
         ("05-memory-raw.png", "05-remembers.png", "越聊越懂你", "记住你的偏好，也珍藏共同经历。"),
     ]
     for spec in phone_specs:
-        compose_phone(*spec)
+        compose_phone(*spec, directory=root / "zh-Hans" / "iPhone")
 
     vision_specs = [
-        ("01-chat-clean.png", "01-spatial-chat.png", "让陪伴，\n出现在你的空间里", "聊天窗口自然融入熟悉的房间。"),
-        ("02-immersive-oc-raw.png", "02-companion-oc.png", "她不只在屏幕里", "原创角色来到你面前，陪伴更有存在感。"),
-        ("03-immersive-sg-raw.png", "03-companion-sg.png", "不同性格，\n都能来到你身边", "选择此刻最适合你的陪伴。"),
-        ("04-immersive-xo-raw.png", "04-companion-xo.png", "在熟悉的房间，\n自然地聊一会儿", "空间计算，让陪伴成为生活的一部分。"),
+        ("01-hero-raw.png", "01-spatial-chat.png", "陪伴，\n就在眼前", "和深妹在你的空间聊一会儿。"),
+        ("02-immersive-kemei-raw.png", "02-companion-kemei.png", "克妹，\n陪你慢慢理清", "先看清最重要的那一件事。"),
+        ("03-immersive-xiaochai-raw.png", "03-companion-xiaochai.png", "小柴，\n多想一步", "关心藏在不起眼的小细节里。"),
+        ("04-immersive-shenmei-raw.png", "04-companion-shenmei.png", "一点日常，\n也能聊得有趣", "活泼的深妹，也愿意安静地听。"),
         ("05-gesture-guide-raw.png", "05-gesture-interaction.png", "挥挥手，\n她就会回应", "握拳说话、挥手招呼，用手势自然互动。"),
-        ("06-avatar-studio-raw.jpeg", "06-character-workshop.png", "在角色工坊，\n设计她的样子", "发型、服饰、发色与声线，由你选择。"),
+        ("06-avatar-studio-raw.png", "06-character-workshop.png", "在角色工坊，\n设计她的样子", "发型、服饰、发色与声线，由你选择。"),
         ("07-movement-mode-raw.png", "07-movement-modes.png", "静止、跟随、\n自主切换", "选择此刻适合的角色行动方式。"),
     ]
     for spec in vision_specs:
-        compose_vision(*spec)
+        compose_vision(*spec, directory=root / "zh-Hans" / "VisionPro")
 
     english_phone_specs = [
         ("01-chat-raw.png", "01-listens.png", "Someone to listen,\nanytime", "Start with: Today was a long day."),
-        ("02-chat-sg-raw.png", "02-thinks-with-you.png", "Make sense of\nwhat matters", "Small steps make tomorrow feel clearer."),
-        ("03-chat-xo-raw.png", "03-small-joys.png", "Find joy in the\neveryday", "Different personalities for different moods."),
+        ("02-chat-kemei-raw.png", "02-thinks-with-you.png", "Make sense of\nwhat matters", "Small steps make tomorrow feel clearer."),
+        ("03-chat-xiaochai-raw.png", "03-small-joys.png", "Find joy in the\neveryday", "Different personalities for different moods."),
         ("04-profile-raw.png", "04-your-avatar.png", "Make it feel\nmore like you", "Choose an original avatar and share your story."),
         ("05-memory-raw.png", "05-remembers.png", "A companion who\nremembers", "Preferences and shared moments stay with you."),
     ]
     for spec in english_phone_specs:
-        if (EN_PHONE_DIR / spec[0]).exists():
-            compose_phone(*spec, directory=EN_PHONE_DIR, brand="炉边·随身")
+        compose_phone(*spec, directory=root / "en" / "iPhone", brand="炉边·随身")
 
     english_vision_specs = [
-        ("01-chat-clean.png", "01-spatial-chat.png", "Companionship\nin your space", "Conversations feel at home in your room."),
-        ("02-immersive-oc-raw.png", "02-companion-oc.png", "More than a\nface on a screen", "An original companion steps into your world."),
-        ("03-immersive-sg-raw.png", "03-companion-sg.png", "A different voice\nfor every mood", "Choose the companion you need right now."),
-        ("04-immersive-xo-raw.png", "04-companion-xo.png", "Talk naturally\nin your own room", "A familiar space makes every chat feel closer."),
+        ("01-hero-raw.png", "01-spatial-chat.png", "Meet your\ncompanion", "Chat with Shenmei in your own space."),
+        ("02-immersive-kemei-raw.png", "02-companion-kemei.png", "Take it one\nstep at a time", "Kemei helps you find what matters."),
+        ("03-immersive-xiaochai-raw.png", "03-companion-xiaochai.png", "The little things\nmatter", "Xiaochai thinks one step ahead."),
+        ("04-immersive-shenmei-raw.png", "04-companion-shenmei.png", "A little joy in\nan ordinary day", "Trade a small story with Shenmei."),
         ("05-gesture-guide-raw.png", "05-gesture-interaction.png", "Say hello\nwith a wave", "Speak, wave, and connect with hand gestures."),
-        ("06-avatar-studio-raw.jpeg", "06-character-workshop.png", "Make your\ncompanion yours", "Choose her style, hair, colors, and voice."),
+        ("06-avatar-studio-raw.png", "06-character-workshop.png", "Make your\ncompanion yours", "Choose her style, hair, colors, and voice."),
         ("07-movement-mode-raw.png", "07-movement-modes.png", "Stay, follow,\nor explore", "Choose how your companion moves with you."),
     ]
     for spec in english_vision_specs:
-        if (EN_VISION_DIR / spec[0]).exists():
-            compose_vision(*spec, directory=EN_VISION_DIR, brand="炉边")
+        compose_vision(*spec, directory=root / "en" / "VisionPro", brand="炉边")
 
 
 if __name__ == "__main__":

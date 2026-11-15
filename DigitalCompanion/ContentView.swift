@@ -203,6 +203,9 @@ struct ContentView: View {
             GestureGuideView()
         }
         .onChange(of: appModel.immersiveSpaceState) { _, state in
+            #if DEBUG
+            if ScreenshotDemoData.isEnabled { return }
+            #endif
             // 首次进入沉浸空间（手势此时才可用）→ 自动弹一次手势引导。
             // 避开和 API Key 设置 sheet 同时present（SwiftUI 同时只能弹一个，
             // 否则手势引导会被静默丢掉、而且 flag 已置位再也不弹）。配 key 的 sheet
@@ -223,23 +226,28 @@ struct ContentView: View {
             guard ScreenshotDemoData.isEnabled, !didOpenScreenshotRoute else { return }
             didOpenScreenshotRoute = true
             switch ScreenshotDemoData.route {
-            case "immersive", "gesture-guide", "movement":
+            case "hero", "immersive", "conversation", "gesture-guide", "movement":
                 dismissWindow(id: "avatarStudio")
-                hasSeenGestureGuide = true
                 showGestureGuide = false
+                let action = switch ScreenshotDemoData.route {
+                case "movement": "sitIdle"
+                case "gesture-guide": "waving"
+                case "conversation": "talking"
+                default: "idle"
+                }
+                if let mapping = appModel.currentPersona?.animation(forAPIName: action) {
+                    appModel.selectedAnimation = mapping.fileName
+                }
                 try? await Task.sleep(for: .seconds(1))
                 appModel.immersiveSpaceState = .inTransition
-                if case .error = await openImmersiveSpace(id: appModel.immersiveSpaceID) {
+                guard case .opened = await openImmersiveSpace(id: appModel.immersiveSpaceID) else {
                     appModel.immersiveSpaceState = .closed
+                    return
                 }
-                if ScreenshotDemoData.route == "movement",
-                   appModel.immersiveSpaceState == .open {
+                if ScreenshotDemoData.route == "movement" {
                     appModel.movementMode = .autonomous
-                    appModel.selectedAnimation = "sg_sitting_idle"
                 }
-                if ScreenshotDemoData.route == "gesture-guide",
-                   appModel.immersiveSpaceState == .open {
-                    appModel.selectedAnimation = "oc_waving"
+                if ScreenshotDemoData.route == "gesture-guide" {
                     try? await Task.sleep(for: .seconds(2))
                     showGestureGuide = true
                 }

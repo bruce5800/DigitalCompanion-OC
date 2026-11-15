@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import CompanionCore
 
 @main
 struct DigitalCompanionApp: App {
@@ -15,8 +16,8 @@ struct DigitalCompanionApp: App {
 
     private var displayLocale: Locale {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--screenshot-language=en") {
-            return Locale(identifier: "en")
+        if ScreenshotDemoData.isEnabled {
+            return Locale(identifier: ScreenshotDemoData.language)
         }
         #endif
         return uiLanguage == "system" ? .current : Locale(identifier: uiLanguage)
