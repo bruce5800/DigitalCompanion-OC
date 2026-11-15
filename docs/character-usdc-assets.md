@@ -16,9 +16,29 @@
 - `Package.swift` 通过 `.copy` 复制整个角色目录，不能把 USDC 和贴图分开移动。`*_idle.usdc` 包含共享几何、材质、骨架、形态键和待机；其余 11 份 USDC 引用该层，并覆写对应动作的骨骼关键帧。克妹和小柴的坐姿层另有裙面点位覆盖。
 - 资源为米制、Y-up、+Z 朝前，动画从 0 开始、30 fps。走路是原地循环，由 App 锚点控制位移。头发和裙摆已离线烘焙，不需要运行时物理组件。
 - 保留 `viseme_a/i/u/e/o` 和源模型已有的表情形态键；不烘焙面部权重动画，由 App 驱动。深妹把同 UV 的眼白与虹膜合成到一张贴图层，并把可驱动面部几何集中到主网格；USD 版不再保留独立虹膜层的转动，原 GLB 不受影响。
-- Vision Pro 版角色卡位于 `DigitalCompanion/Characters/`；Xcode 将 JSON 放进 App 主 Bundle。它们复用原有的角色切换、表情、口型和走坐流程，Apple TTS 有各自的试用声线预设，未设置专用 Fish Audio 音色。iPhone 版不添加这三位角色。
+- 三位新角色的人设位于共享 `CompanionCore/Sources/CompanionCore/Resources/Characters/`，聊天头像位于同包的 `Resources/Avatars/{id}.jpg`，由现有角色加载器和头像注册表按 ID 读取。头像以模型外观为参考，由内置图像生成工具重绘为二维动漫插画，不是直接截取 3D 画面。动作、表情和口型映射沿用原配置，Apple TTS 使用各自的声线预设，未设置专用 Fish Audio 音色。iPhone 与 Vision Pro 共用角色菜单规则：默认显示三位新角色，旧角色由「设置 → 备选角色」开关控制。
+
+### 聊天头像绘制要求
+
+统一用精细线稿和柔和手绘光影的二次元头像风格。参考图只用于锁定发型、瞳色、服装和配饰。方形头肩构图，脸部居中，兼顾聊天里的 32 px 圆形裁切；纯净的渐变背景，不加文字、边框、水印。
+
+- 深妹：深蓝长发、亮蓝眼睛、白色褶边头饰、蓝白鱼鳍耳与蓝宝石领结；微微歪头、笑容活泼，浅蓝背景。
+- 克妹：橙红长发、琥珀眼睛、向日葵发饰和黑丝带、奶油色刺绣高领；从容的微笑，暖杏色背景。
+- 小柴：银白长发、紫眼、尖耳、成对的象牙色角与银玫瑰、白紫刺绣高领；克制而略显傲娇的笑意，淡紫背景。
 
 资源生成使用同工作区 `DigitalCompanion` 的 `tools/retarget/retarget_mixamo_named_glb.py`、`tools/blend_pipeline/bake_character_springs.py` 和 `tools/blend_pipeline/export_character_usdc_set.py`。输入为 `blender模型2/通用` 的 12 个 FBX、深妹原 GLB、克妹和小柴的精修绑定 GLB。
+
+## 深妹：接入鲸尾版
+
+从 `blender模型2/深妹/深妹_带尾巴.blend` 只提取鲸尾几何、原 UV、贴图和四节骨骼，不替换 App 已有的深妹身体、脸、服装和表情。尾根接到原胯骨，在后腰重新对齐，尾巴略向后抬以避开原裙摆。12 段动作保留原有 83 个关节的逐帧数据，另附 4 条尾巴随动轨道；坐姿增加了抬尾偏置。仍是离线烘焙，没有实椅实时碰撞。
+
+复现顺序（脚本在同级 `DigitalCompanion/tools`）：
+
+1. 在 Blender 加载带尾巴源文件并运行 `blend_pipeline/export_shenmei_tail_glb.py -- 尾巴.glb`；不会保存源 BLEND。
+2. 用 `retarget/retarget_mixamo_named_glb.py` 重定向同一批 12 个 FBX（30 fps、`--no-face-keys`），再运行 `blend_pipeline/bake_character_springs.py -- --profile shenmei_tail --input … --output …`。
+3. 用 `blend_pipeline/export_character_usdc_set.py --prefix shenmei` 写出供体层，再用 `blend_pipeline/graft_shenmei_tail_usdc.py --original <无尾资源目录> --donor <供体资源目录> --output <新目录>` 合并。不要对已经接尾的资源重复合并。
+
+旧层的完整备份放在 `blender模型2/深妹/尾巴接入/上版无尾USDC`。
 
 ## 克妹／小柴坐姿裙摆精修
 

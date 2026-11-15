@@ -14,5 +14,7 @@
 	<array>
 		<string>iCloud.bruce.DigitalCompanionOC</string>
 	</array>
+	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
+	<string>$(TeamIdentifierPrefix)bruce.DigitalCompanionOC</string>
 </dict>
 </plist>

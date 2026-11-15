@@ -90,18 +90,22 @@ class AppModel {
     var userPersona: UserPersona = UserPersonaStore.load()
 
     /// 新角色的导出身高约为 1 m；在沉浸空间中统一放大到约 1.55 m。
-    private static let importedPersonaIDs = ["shenmei", "kemei", "xiaochai"]
-    private static let builtinPersonaIDs = ["oc", "sg", "xo"] + importedPersonaIDs
-
     static func immersiveModelScale(for fileName: String) -> Float {
         // 按正在挂载的资源判断；加载期间角色选择可能已变化。
-        importedPersonaIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
+        CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
     }
+
+    let characterPreferences: CharacterPreferences
 
     /// 全部可选角色 ID = 内置 + 用户自定义(捏人系统)。
     /// 计算属性:自定义角色在角色工坊保存后,切换菜单下次打开即出现。
     var availablePersonaIDs: [String] {
-        Self.builtinPersonaIDs + CustomPersonaStore.loadAll().map(\.id)
+        #if DEBUG
+        let showLegacy = ScreenshotDemoData.isEnabled || characterPreferences.showsLegacyCharacters
+        #else
+        let showLegacy = characterPreferences.showsLegacyCharacters
+        #endif
+        return CharacterRoster.availableIDs(showingLegacy: showLegacy) + CustomPersonaStore.loadAll().map(\.id)
     }
 
     // MARK: - UI 状态
@@ -147,8 +151,19 @@ class AppModel {
         self.storage = storage
         self.storageBackend = backend
         self.chatService = ChatService(storage: storage)
+        #if DEBUG
+        self.characterPreferences = CharacterPreferences(syncWithICloud: !ScreenshotDemoData.isEnabled)
+        #else
+        self.characterPreferences = CharacterPreferences()
+        #endif
 
         self.behavior = BehaviorOrchestrator(appModel: self)
+        characterPreferences.onVisibilityChange = { [weak self] showingLegacy in
+            guard !showingLegacy, let self, let id = self.currentPersona?.id,
+                  CharacterRoster.legacyIDs.contains(id),
+                  !self.availablePersonaIDs.contains(id) else { return }
+            self.switchCharacter(to: CharacterRoster.defaultID)
+        }
         #if DEBUG
         if ScreenshotDemoData.isEnabled {
             userPersona = EnglishScreenshotDemoData.isEnabled
@@ -171,10 +186,10 @@ class AppModel {
                 }
             }
         } else {
-            switchCharacter(to: "oc")
+            switchCharacter(to: CharacterRoster.defaultID)
         }
         #else
-        switchCharacter(to: "oc")
+        switchCharacter(to: CharacterRoster.defaultID)
         #endif
         ttsService.lipSyncService = lipSyncService
 
@@ -491,6 +506,7 @@ class AppModel {
     /// A0.2 起每个角色独立保留对话历史：切回旧角色会恢复记录，不会丢。
     /// 第一次遇到的角色或磁盘无历史时，自动发开场白。
     func switchCharacter(to personaID: String) {
+        guard availablePersonaIDs.contains(personaID) else { return }
         guard let persona = CharacterPersona.load(named: personaID) else {
             print("❌ 无法加载角色: \(personaID)")
             return
@@ -602,7 +618,7 @@ class AppModel {
 
     #if DEBUG
     var previewAnimations: [CharacterPersona.AnimationMapping] {
-        guard let persona = currentPersona, Self.importedPersonaIDs.contains(persona.id) else {
+        guard let persona = currentPersona, CharacterRoster.featuredIDs.contains(persona.id) else {
             return []
         }
         return persona.animations

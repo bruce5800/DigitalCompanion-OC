@@ -38,7 +38,17 @@ final class PhoneAppModel {
 
     var currentPersona: CharacterPersona?
     var userPersona: UserPersona = UserPersonaStore.load()
-    let availablePersonaIDs = ["oc", "sg", "xo"]  // OC 分叉 (3 个原创角色)
+    let characterPreferences: CharacterPreferences
+    private var activationTask: Task<Void, Never>?
+
+    var availablePersonaIDs: [String] {
+        #if DEBUG
+        let showLegacy = ScreenshotDemoData.isEnabled || characterPreferences.showsLegacyCharacters
+        #else
+        let showLegacy = characterPreferences.showsLegacyCharacters
+        #endif
+        return CharacterRoster.availableIDs(showingLegacy: showLegacy)
+    }
 
     // MARK: - LLM 配置
 
@@ -63,6 +73,17 @@ final class PhoneAppModel {
         self.storageBackend = backend
         self.chatService = ChatService(storage: storage)
         #if DEBUG
+        self.characterPreferences = CharacterPreferences(syncWithICloud: !ScreenshotDemoData.isEnabled)
+        #else
+        self.characterPreferences = CharacterPreferences()
+        #endif
+        characterPreferences.onVisibilityChange = { [weak self] showingLegacy in
+            guard !showingLegacy, let self, let id = self.currentPersona?.id,
+                  CharacterRoster.legacyIDs.contains(id),
+                  !self.availablePersonaIDs.contains(id) else { return }
+            self.switchCharacter(to: CharacterRoster.defaultID)
+        }
+        #if DEBUG
         if ScreenshotDemoData.isEnabled {
             userPersona = EnglishScreenshotDemoData.isEnabled
                 ? EnglishScreenshotDemoData.userPersona
@@ -83,10 +104,10 @@ final class PhoneAppModel {
                 }
             }
         } else {
-            switchCharacter(to: "oc")
+            switchCharacter(to: CharacterRoster.defaultID)
         }
         #else
-        switchCharacter(to: "oc")
+        switchCharacter(to: CharacterRoster.defaultID)
         #endif
 
         // A4：启动主动触发心跳
@@ -194,17 +215,20 @@ final class PhoneAppModel {
 
     /// 切角色：有磁盘历史就恢复，没有就发开场白
     func switchCharacter(to personaID: String) {
+        guard availablePersonaIDs.contains(personaID) else { return }
         guard let persona = CharacterPersona.load(named: personaID) else {
             print("❌ 无法加载角色: \(personaID)")
             return
         }
         currentPersona = persona
-        Task { @MainActor in
+        activationTask?.cancel()
+        activationTask = Task { @MainActor in
             await chatService.activate(
                 persona: persona,
                 userPersona: userPersona,
                 freshStart: false
             )
+            guard !Task.isCancelled else { return }
             // A4：切角色后立刻扫一次 commitments，避免错过已过期的
             await triggerService.checkNow()
         }

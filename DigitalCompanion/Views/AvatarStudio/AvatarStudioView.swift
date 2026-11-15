@@ -57,7 +57,7 @@ struct AvatarStudioView: View {
             model.onDeleted = { deletedID in
                 appModel.clearModelCache()
                 if appModel.currentPersona?.id == deletedID {
-                    appModel.switchCharacter(to: "oc")
+                    appModel.switchCharacter(to: CharacterRoster.defaultID)
                 }
             }
             await model.load(storage: appModel.storage)

@@ -38,6 +38,16 @@ struct APIKeySetupView: View {
                         Text("English").tag("en")
                     }
                 }
+                Section {
+                    Toggle("显示旧版角色", isOn: Binding(
+                        get: { appModel.characterPreferences.showsLegacyCharacters },
+                        set: { appModel.characterPreferences.setShowsLegacyCharacters($0) }
+                    ))
+                } header: {
+                    Text("备选角色")
+                } footer: {
+                    Text("显示克姐、深哥和小欧。使用同一 Apple 账户时，此设置通过 iCloud 同步。")
+                }
                 // MARK: - LLM 设置
                 Section("LLM 服务选择") {
                     Picker("默认服务", selection: $selectedProvider) {

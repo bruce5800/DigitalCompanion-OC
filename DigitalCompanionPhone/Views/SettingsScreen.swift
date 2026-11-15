@@ -18,6 +18,7 @@ struct SettingsScreen: View {
     @State private var showUserPersona = false
     @State private var showAPIKeys = false
     @State private var showConfirmReset = false
+    @State private var resetPersonaID: String?
     @State private var showMemoryInspector = false
 
     var body: some View {
@@ -31,6 +32,16 @@ struct SettingsScreen: View {
                         Text("简体中文").tag("zh-Hans")
                         Text("English").tag("en")
                     }
+                }
+                Section {
+                    Toggle("显示旧版角色", isOn: Binding(
+                        get: { appModel.characterPreferences.showsLegacyCharacters },
+                        set: { appModel.characterPreferences.setShowsLegacyCharacters($0) }
+                    ))
+                } header: {
+                    Text("备选角色")
+                } footer: {
+                    Text("显示克姐、深哥和小欧。使用同一 Apple 账户时，此设置通过 iCloud 同步。")
                 }
                 Section("LLM 服务商") {
                     Picker("当前服务商", selection: $appModel.selectedProvider) {
@@ -90,6 +101,7 @@ struct SettingsScreen: View {
                     .foregroundStyle(.primary)
 
                     Button(role: .destructive) {
+                        resetPersonaID = appModel.currentPersona?.id
                         showConfirmReset = true
                     } label: {
                         Label("清空当前角色对话", systemImage: "trash")
@@ -136,6 +148,9 @@ struct SettingsScreen: View {
                 titleVisibility: .visible
             ) {
                 Button("确定清空", role: .destructive) {
+                    // A synced toggle may have switched the active character
+                    // after this confirmation appeared.
+                    guard let resetPersonaID, appModel.currentPersona?.id == resetPersonaID else { return }
                     appModel.resetCurrentChat()
                     dismiss()
                 }
@@ -144,6 +159,9 @@ struct SettingsScreen: View {
                 Text(locale.language.languageCode?.identifier == "en"
                      ? "This deletes \(appModel.currentPersonaName)'s chat and starts it again. Other companions are unaffected."
                      : "会删除\(appModel.currentPersonaName)的对话记录，并重新发送开场白。其它角色的记录不受影响。")
+            }
+            .onChange(of: appModel.currentPersona?.id) { _, _ in
+                showConfirmReset = false
             }
         }
     }

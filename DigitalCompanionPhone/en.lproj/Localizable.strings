@@ -86,3 +86,9 @@
 "隐私政策" = "Privacy Policy";
 "帮助与支持" = "Help & Support";
 "删除磁盘上所有角色的快照文件。仅本设备；iCloud 的其它设备不受影响。" = "Deletes all companion snapshots on this device. Other iCloud devices are unaffected.";
+"备选角色" = "Alternate Characters";
+"显示旧版角色" = "Show Classic Characters";
+"显示克姐、深哥和小欧。使用同一 Apple 账户时，此设置通过 iCloud 同步。" = "Shows Ke, Shen, and Ou. This setting syncs via iCloud when both devices use the same Apple Account.";
+"深妹" = "Shenmei";
+"克妹" = "Kemei";
+"小柴" = "Xiaochai";
