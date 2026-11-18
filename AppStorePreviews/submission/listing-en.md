@@ -10,7 +10,6 @@ This is a local draft for the English App Store localization. The official app n
 | Subtitle | A companion for everyday chats |
 | Promotional text | A little conversation can make a long day feel lighter. Choose an original companion, share what's on your mind, and pick up where you left off. |
 | Keywords | AI chat,companion,character,conversation,memory,avatar |
-| What's New (1.0) | Meet three original companions, choose your avatar, and manage your conversations and memories. |
 
 ### Description
 
@@ -36,7 +35,7 @@ The app stores conversations and memories in your iCloud Documents when availabl
 | Subtitle | A companion in your space |
 | Promotional text | Bring an original 3D companion into your room. Talk by text or voice, customize her appearance, and connect through spatial interaction. |
 | Keywords | spatial chat,3D character,AI companion,voice,hand gestures,mixed reality |
-| What's New (1.0) | Meet original 3D companions in your space, chat by text or voice, customize a character in the workshop, and explore hand gestures and movement modes. |
+| What's New in This Version (visionOS 1.1) | [English copy](whats-new-1.1.md#english) |
 
 ### Description
 
