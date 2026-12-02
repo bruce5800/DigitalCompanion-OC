@@ -53,6 +53,23 @@ struct ContentView: View {
                 }
                 .menuStyle(.borderlessButton)
 
+                if appModel.currentPersona?.id == "shenmei" {
+                    Button {
+                        appModel.shenmeiAppearance = appModel.shenmeiAppearance == .original
+                            ? .chibi : .original
+                    } label: {
+                        Label {
+                            Text(LocalizedStringKey(appModel.shenmeiAppearance == .original ? "切换Q版" : "切换原版"))
+                        } icon: {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .font(.caption)
+                    .accessibilityIdentifier("shenmeiAppearanceToggle")
+                    .accessibilityValue(appModel.shenmeiAppearance == .original ? "原版" : "Q版")
+                    .help("仅切换模型，保留当前动作和聊天记录")
+                }
+
                 Spacer()
 
                 // LLM 服务商指示

@@ -33,6 +33,20 @@ class AppModel {
     /// 当前选中的动画 fileName（如 "furina_1站姿静止"）
     var selectedAnimation: String = ""
 
+    /// Visual variant only; API actions and conversation storage remain under shenmei.
+    var shenmeiAppearance = ShenmeiAppearance(
+        rawValue: UserDefaults.standard.string(forKey: ShenmeiAppearance.preferenceKey) ?? ""
+    ) ?? .original {
+        didSet {
+            UserDefaults.standard.set(shenmeiAppearance.rawValue,
+                                      forKey: ShenmeiAppearance.preferenceKey)
+        }
+    }
+
+    var selectedModelAssetName: String {
+        shenmeiAppearance.resourceName(for: selectedAnimation)
+    }
+
     // MARK: - 服务实例
 
     /// 对话服务（A0.2 起接入 CompanionStorage，每角色一份磁盘快照）
@@ -92,7 +106,8 @@ class AppModel {
     /// 新角色的导出身高约为 1 m；在沉浸空间中统一放大到约 1.55 m。
     static func immersiveModelScale(for fileName: String) -> Float {
         // 按正在挂载的资源判断；加载期间角色选择可能已变化。
-        CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
+        if fileName.hasPrefix("shenmeiq_") { return 1.55 }
+        return CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
     }
 
     let characterPreferences: CharacterPreferences

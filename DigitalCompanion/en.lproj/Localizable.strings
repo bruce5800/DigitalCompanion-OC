@@ -153,3 +153,10 @@
 "试听当前角色" = "Preview Current Character";
 "停止朗读" = "Stop Speaking";
 "未配置 Fish Audio 时使用本地语音。可在头显的辅助功能设置中下载增强语音。" = "Uses an on-device voice when Fish Audio is not configured. You can download enhanced voices in your headset’s Accessibility settings.";
+
+/* Shenmei model variants share the same persona and action IDs. */
+"切换Q版" = "Use Chibi";
+"切换原版" = "Use Original";
+"原版" = "Original";
+"Q版" = "Chibi";
+"仅切换模型，保留当前动作和聊天记录" = "Switch models without changing the current action or conversation";

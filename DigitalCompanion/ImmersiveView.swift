@@ -24,6 +24,8 @@ struct ImmersiveView: View {
 
     /// 是否正在切换模型（防止并发加载）
     @State private var isSwitching = false
+    @State private var isSceneActive = false
+    @State private var failedAssetName: String?
 
     /// 当前角色上带 blend shapes 的 ModelEntity（用于口型同步）
     @State private var lipSyncTarget: ModelEntity?
@@ -50,6 +52,9 @@ struct ImmersiveView: View {
 
     var body: some View {
         RealityView { content in
+            isSceneActive = true
+            isSwitching = true
+            defer { isSwitching = false }
             // 创建根锚点
             let anchor = Entity()
             anchor.name = "characterAnchor"
@@ -101,8 +106,12 @@ struct ImmersiveView: View {
             content.add(fillLight)
 
             // 加载默认动画
-            await loadAndAttach(fileName: appModel.selectedAnimation, to: anchor)
-            loadedAnimationName = appModel.selectedAnimation
+            let initialAnimation = appModel.selectedAnimation
+            let initialAsset = appModel.selectedModelAssetName
+            if await loadAndAttach(fileName: initialAnimation, assetName: initialAsset, to: anchor) {
+                loadedAnimationName = initialAsset
+                failedAssetName = nil
+            }
 
             // 启动 ARKit 追踪
             #if DEBUG
@@ -128,14 +137,27 @@ struct ImmersiveView: View {
             }
 
             // 动画切换
-            let targetName = appModel.selectedAnimation
-            if loadedAnimationName != targetName && !isSwitching {
-                let fileName = targetName
+            let targetName = appModel.selectedModelAssetName
+            if isSceneActive && loadedAnimationName != targetName
+                && failedAssetName != targetName && !isSwitching {
                 Task {
+                    guard !isSwitching else { return }
                     isSwitching = true
-                    loadedAnimationName = fileName
-                    await loadAndAttach(fileName: fileName, to: anchor)
-                    isSwitching = false
+                    defer { isSwitching = false }
+                    // Drain to the latest requested variant/action, including changes
+                    // made while an earlier asynchronous model load was in flight.
+                    while isSceneActive && !Task.isCancelled
+                        && loadedAnimationName != appModel.selectedModelAssetName {
+                        let logicalName = appModel.selectedAnimation
+                        let assetName = appModel.selectedModelAssetName
+                        if await loadAndAttach(fileName: logicalName, assetName: assetName, to: anchor) {
+                            loadedAnimationName = assetName
+                            failedAssetName = nil
+                        } else if assetName == appModel.selectedModelAssetName {
+                            failedAssetName = assetName
+                            break
+                        }
+                    }
                 }
             }
 
@@ -184,7 +206,14 @@ struct ImmersiveView: View {
             }
         )
         .onDisappear {
+            isSceneActive = false
+            frameSubscription?.cancel()
             appModel.trackingService.stopTracking()
+        }
+        .onChange(of: appModel.selectedModelAssetName) { _, _ in
+            // A new request may retry a failed asset; a failure itself must not
+            // trigger an endless RealityView update/load loop.
+            failedAssetName = nil
         }
         // 握拳 push-to-talk：用 onChange 而不是 RealityView.update 里读状态，
         // 因为 update 闭包不保证对每次 @Observable 变化都重跑（尤其是非场景相关的状态）
@@ -201,17 +230,21 @@ struct ImmersiveView: View {
 
     // MARK: - 加载并挂载角色
 
-    private func loadAndAttach(fileName: String, to anchor: Entity) async {
-        guard let character = await appModel.loadModel(fileName: fileName) else {
-            print("❌ 无法加载 \(fileName)")
-            return
+    private func loadAndAttach(fileName: String, assetName: String, to anchor: Entity) async -> Bool {
+        guard let character = await appModel.loadModel(fileName: assetName) else {
+            print("❌ 无法加载 \(assetName)")
+            return false
         }
+        // A late result must never replace a newer action or visual variant.
+        guard isSceneActive, !Task.isCancelled, appModel.selectedAnimation == fileName,
+              appModel.selectedModelAssetName == assetName else { return false }
 
         // 只缩放模型，保留世界锚点、脚底原点和场景走位的米制坐标。
-        character.scale = SIMD3<Float>(repeating: AppModel.immersiveModelScale(for: fileName))
+        character.scale = SIMD3<Float>(repeating: AppModel.immersiveModelScale(for: assetName))
         character.generateCollisionShapes(recursive: true)
         character.components.set(InputTargetComponent())
 
+        frameSubscription?.cancel()
         // 移除旧模型
         for child in anchor.children {
             child.removeFromParent()
@@ -303,11 +336,18 @@ struct ImmersiveView: View {
             frameSubscription = nil
             print("⚠️ BlendShape 订阅失败：target=\(target != nil), viseme=\(visemeIndices.count), expr=\(expressionIndices.count), blink=\(blinkIndex != nil), scene=\(target?.scene != nil)")
         }
+        return true
     }
 
     // MARK: - 口型同步挂载
 
     private func setupLipSync(on character: Entity) -> ModelEntity? {
+        mouthShapeIndex = nil
+        visemeIndices = [:]
+        expressionIndices = [:]
+        blinkIndex = nil
+        lipSyncDataID = nil
+        visemeWeightStore.reset()
         var allModelEntities: [ModelEntity] = []
         Self.collectModelEntities(from: character, into: &allModelEntities)
 
@@ -319,7 +359,9 @@ struct ImmersiveView: View {
 
             if let comp = modelEntity.components[BlendShapeWeightsComponent.self],
                !comp.weightSet.isEmpty,
-               let data = comp.weightSet.first {
+               let data = comp.weightSet.max(by: {
+                   FacialShapeNames.score($0.weightNames) < FacialShapeNames.score($1.weightNames)
+               }), FacialShapeNames.score(data.weightNames) > 0 {
 
                 let names = data.weightNames
                 // print("👄 口型同步挂载到 \(modelEntity.name)，共 \(names.count) 个 blend shapes")
@@ -382,7 +424,7 @@ struct ImmersiveView: View {
                 blinkIndex = blinkIdx
                 visemeWeightStore.reset()
                 lipSyncDataID = data.id
-                mouthShapeIndex = mapping[.a] ?? 0
+                mouthShapeIndex = mapping[.a]
                 return modelEntity
             } else {
                 modelEntity.components.remove(BlendShapeWeightsComponent.self)

@@ -57,6 +57,10 @@ Vision Pro 使用的 `RealityKitContent` 位于本仓库的 `Packages/RealityKit
 
 Vision Pro 未配置 Fish Audio 时直接使用 Apple 本地语音。可在应用设置中的「Apple 本地语音」查看实际选中的普通话音色并试听当前角色；如果设备只安装了标准音色，可在系统辅助功能的语音设置中下载增强音色。
 
+## 深妹模型切换
+
+Vision Pro 版选中深妹后，可用聊天窗顶部的「切换Q版／切换原版」按钮切换外观。聊天记录和 API 动作 ID 不变；12 段 Q 版动作已包含离线头发、裙摆及尾巴物理。接入规则与真机验收见 [角色资源说明](docs/character-usdc-assets.md)。
+
 ## 隐私与支持
 
 聊天内容会发送给你选择的 AI 服务商以生成回复；使用 Fish Audio 云端语音时，待播报文字会发送给 Fish Audio。密钥保存在设备钥匙串中。对话与记忆优先使用用户自己的 iCloud Documents，无法使用时保存在当前设备。

@@ -36,6 +36,7 @@ let package = Package(
                 .copy("sg"),
                 .copy("xo"),
                 .copy("shenmei"),
+                .copy("shenmeiq"),
                 .copy("kemei"),
                 .copy("xiaochai"),
             ],

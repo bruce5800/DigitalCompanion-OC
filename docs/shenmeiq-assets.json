@@ -1,0 +1,159 @@
+{
+  "prefix": "shenmeiq",
+  "clip_count": 12,
+  "clips": [
+    {
+      "clip": "idle",
+      "file": "shenmeiq_idle.usdc",
+      "bytes": 6048826,
+      "duration": 8.333333333333334,
+      "samples": 251,
+      "sha256": "e108008229ca140f6584b539799185f77c925d9c1eda20f09741d471340e959d",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "happy",
+      "file": "shenmeiq_happy.usdc",
+      "bytes": 1265896,
+      "duration": 10.0,
+      "samples": 301,
+      "sha256": "a10a281acffc885c810f0efef76a349667ae8591b0edaf6934f06566db8ba718",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "head_nod_yes",
+      "file": "shenmeiq_head_nod_yes.usdc",
+      "bytes": 347705,
+      "duration": 2.6,
+      "samples": 79,
+      "sha256": "2373276327ea2f5637a0d718faff9137d1b7ea14f706dd38ed3cbf10909a90a5",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "look_around",
+      "file": "shenmeiq_look_around.usdc",
+      "bytes": 1679498,
+      "duration": 13.333333333333334,
+      "samples": 401,
+      "sha256": "2107f63720f582a403745dabd39e6a8ba08575ce33ce551dcf93cb8407fdded2",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "sad_idle",
+      "file": "shenmeiq_sad_idle.usdc",
+      "bytes": 355976,
+      "duration": 2.6666666666666665,
+      "samples": 81,
+      "sha256": "80c75a181c1e1627f35f81c6fbfd087552ec22748105035ffd1d3ab3ffb92a55",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "shaking_head_no",
+      "file": "shenmeiq_shaking_head_no.usdc",
+      "bytes": 248440,
+      "duration": 1.8,
+      "samples": 55,
+      "sha256": "2853c9152d611675579c6d7aedb56881bdd21f8516d9b3ba7b1aa79e4d68210f",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "sitting_idle",
+      "file": "shenmeiq_sitting_idle.usdc",
+      "bytes": 558640,
+      "duration": 4.3,
+      "samples": 130,
+      "sha256": "77247953ebcafa8fdec8fc53e54fe98e76682be2ffdec94cef575a4ad3a9ad76",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "talking",
+      "file": "shenmeiq_talking.usdc",
+      "bytes": 666175,
+      "duration": 5.166666666666667,
+      "samples": 156,
+      "sha256": "738e95cb47011a4e89056d354f3a093b5512c6dfce1c4913451dc9719b939163",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "thankful",
+      "file": "shenmeiq_thankful.usdc",
+      "bytes": 397336,
+      "duration": 3.0,
+      "samples": 91,
+      "sha256": "bce2d8564ef6ca4b9aaa04ac8bec6a1e252fb60fe59afb841bc954ec8a346646",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "thinking",
+      "file": "shenmeiq_thinking.usdc",
+      "bytes": 550369,
+      "duration": 4.233333333333333,
+      "samples": 128,
+      "sha256": "a6f54aa9c41c7f16b6f8ee663566b9d1b8f01e39e57d7b5727c332ed1a176684",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "walking",
+      "file": "shenmeiq_walking.usdc",
+      "bytes": 145039,
+      "duration": 0.9666666666666667,
+      "samples": 30,
+      "sha256": "c8a0852acfabdaf43c01d8b7f07a22b0be9efb5a346768e6b1c885bf0bfedb74",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    },
+    {
+      "clip": "waving",
+      "file": "shenmeiq_waving.usdc",
+      "bytes": 612410,
+      "duration": 4.733333333333333,
+      "samples": 143,
+      "sha256": "6666b91f81b1840e0de73d6dc3feab2b6e1fd7b3b16c862641f43a0cbd797dcf",
+      "joint_count": 146,
+      "morph_count": 17,
+      "texture_count": 6,
+      "warnings": []
+    }
+  ],
+  "texture_sha256": {
+    "shenmeiq_00.png": "3bbc63c45f54315c0b029fce01d62850a51efaa833e9d0b2b4bc4721aaa42ec0",
+    "shenmeiq_01.png": "1bbb7a975fe3771d10d026aefc2408680d6e55729f1d4b64c944ab1e60ed5464",
+    "shenmeiq_02.png": "ade8dba05b753ec8dab12cea9bffbc9fc968c0d02efa0713e90da4ce6fc1a2f4",
+    "shenmeiq_03.png": "d12338fa1e9e6677033b640e77bc1c95fa58124ff051cad04b6345da81799dd1",
+    "shenmeiq_04.png": "7806eb086fc288995cf0821c40043bc56bdab20e2f2b669b2150f0c96f6e414a",
+    "shenmeiq_05.png": "2e4b7cc7f6bb6bf09635964c91e485d811bcda81d9e6c698fac911831577f92e"
+  },
+  "size_bytes": 26093955
+}
