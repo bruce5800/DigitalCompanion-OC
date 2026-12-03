@@ -33,7 +33,7 @@ class AppModel {
     /// 当前选中的动画 fileName（如 "furina_1站姿静止"）
     var selectedAnimation: String = ""
 
-    /// Visual variant only; API actions and conversation storage remain under shenmei.
+    /// Visual variants only; never change persona IDs, conversation storage or API actions.
     var shenmeiAppearance = ShenmeiAppearance(
         rawValue: UserDefaults.standard.string(forKey: ShenmeiAppearance.preferenceKey) ?? ""
     ) ?? .original {
@@ -43,8 +43,49 @@ class AppModel {
         }
     }
 
+    var kemeiAppearance = CharacterAppearance(
+        rawValue: UserDefaults.standard.string(forKey: CharacterAppearance.preferenceKey(for: "kemei")) ?? ""
+    ) ?? .original {
+        didSet {
+            UserDefaults.standard.set(kemeiAppearance.rawValue,
+                                      forKey: CharacterAppearance.preferenceKey(for: "kemei"))
+        }
+    }
+
+    var xiaochaiAppearance = CharacterAppearance(
+        rawValue: UserDefaults.standard.string(forKey: CharacterAppearance.preferenceKey(for: "xiaochai")) ?? ""
+    ) ?? .original {
+        didSet {
+            UserDefaults.standard.set(xiaochaiAppearance.rawValue,
+                                      forKey: CharacterAppearance.preferenceKey(for: "xiaochai"))
+        }
+    }
+
+    var supportsAppearanceVariants: Bool {
+        CharacterAppearance.supportedPersonaIDs.contains(currentPersona?.id ?? "")
+    }
+
+    var currentAppearance: CharacterAppearance {
+        get {
+            switch currentPersona?.id {
+            case "shenmei": shenmeiAppearance
+            case "kemei": kemeiAppearance
+            case "xiaochai": xiaochaiAppearance
+            default: .original
+            }
+        }
+        set {
+            switch currentPersona?.id {
+            case "shenmei": shenmeiAppearance = newValue
+            case "kemei": kemeiAppearance = newValue
+            case "xiaochai": xiaochaiAppearance = newValue
+            default: break
+            }
+        }
+    }
+
     var selectedModelAssetName: String {
-        shenmeiAppearance.resourceName(for: selectedAnimation)
+        currentAppearance.resourceName(for: selectedAnimation, personaID: currentPersona?.id ?? "")
     }
 
     // MARK: - 服务实例
@@ -106,7 +147,7 @@ class AppModel {
     /// 新角色的导出身高约为 1 m；在沉浸空间中统一放大到约 1.55 m。
     static func immersiveModelScale(for fileName: String) -> Float {
         // 按正在挂载的资源判断；加载期间角色选择可能已变化。
-        if fileName.hasPrefix("shenmeiq_") { return 1.55 }
+        if fileName.hasPrefix("shenmeiq_") || fileName.hasPrefix("kemeiq_") || fileName.hasPrefix("xiaochaiq_") { return 1.55 }
         return CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
     }
 

@@ -53,20 +53,20 @@ struct ContentView: View {
                 }
                 .menuStyle(.borderlessButton)
 
-                if appModel.currentPersona?.id == "shenmei" {
+                if appModel.supportsAppearanceVariants {
                     Button {
-                        appModel.shenmeiAppearance = appModel.shenmeiAppearance == .original
+                        appModel.currentAppearance = appModel.currentAppearance == .original
                             ? .chibi : .original
                     } label: {
                         Label {
-                            Text(LocalizedStringKey(appModel.shenmeiAppearance == .original ? "切换Q版" : "切换原版"))
+                            Text(LocalizedStringKey(appModel.currentAppearance == .original ? "切换Q版" : "切换原版"))
                         } icon: {
                             Image(systemName: "arrow.triangle.2.circlepath")
                         }
                     }
                     .font(.caption)
-                    .accessibilityIdentifier("shenmeiAppearanceToggle")
-                    .accessibilityValue(appModel.shenmeiAppearance == .original ? "原版" : "Q版")
+                    .accessibilityIdentifier((appModel.currentPersona?.id ?? "") + "AppearanceToggle")
+                    .accessibilityValue(appModel.currentAppearance == .original ? "原版" : "Q版")
                     .help("仅切换模型，保留当前动作和聊天记录")
                 }
 

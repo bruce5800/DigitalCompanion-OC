@@ -27,15 +27,8 @@ struct ImmersiveView: View {
     @State private var isSceneActive = false
     @State private var failedAssetName: String?
 
-    /// 当前角色上带 blend shapes 的 ModelEntity（用于口型同步）
-    @State private var lipSyncTarget: ModelEntity?
-
-    /// 口型 blend shape 的缓存索引（避免每帧字符串查找）
-    @State private var mouthShapeIndex: Int?
-    @State private var visemeIndices: [Viseme: Int] = [:]
-    @State private var expressionIndices: [FacialExpression: Int] = [:]
-    @State private var blinkIndex: Int?
-    @State private var lipSyncDataID: String?
+    /// One driver fans the same smoothed values out to all facial submeshes/sets.
+    @State private var facialDriver: FacialBlendShapeDriver?
     @State private var visemeWeightStore = VisemeWeightStore()
 
     /// 每帧订阅句柄
@@ -208,6 +201,7 @@ struct ImmersiveView: View {
         .onDisappear {
             isSceneActive = false
             frameSubscription?.cancel()
+            facialDriver = nil
             appModel.trackingService.stopTracking()
         }
         .onChange(of: appModel.selectedModelAssetName) { _, _ in
@@ -259,188 +253,36 @@ struct ImmersiveView: View {
         // performWalk 等在这个信号上，确保走路动画起来后才开始平移。
         appModel.notifyAnimationAttached(fileName)
 
-        // 为角色主网格挂载 BlendShapeWeightsComponent，用于口型同步
-        let target = setupLipSync(on: character)
-        lipSyncTarget = target
-
-        // 订阅 SceneEvents.Update：在每帧动画采样之后写入权重
-        let hasBlendShapes = !visemeIndices.isEmpty
-            || mouthShapeIndex != nil
-            || !expressionIndices.isEmpty
-            || blinkIndex != nil
-        if let target, let dataID = lipSyncDataID, let scene = target.scene, hasBlendShapes {
-            frameSubscription?.cancel()
+        let driver = FacialBlendShapeDriver(root: character, assetName: assetName)
+        facialDriver = driver
+        visemeWeightStore.reset()
+        if driver.bindingCount > 0, let scene = character.scene {
             let lipSyncSvc = appModel.lipSyncService
             let exprSvc = appModel.expressionService
-            let counter = tickCounter
-            let visemeIdxs = visemeIndices
-            let exprIdxs = expressionIndices
-            let blinkIdx = blinkIndex
-            let fallbackIdx = mouthShapeIndex
             let store = visemeWeightStore
-            let lerpSpeed: Float = 0.35
-
-            frameSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak target] _ in
-                guard let target else { return }
-
-                // 推进表情状态机（主表情 fade + 眨眼 timer）
+            // Smoothing and the expression clock advance ONCE per scene frame,
+            // not once for each oral/lash/face weight set.
+            frameSubscription = scene.subscribe(to: SceneEvents.Update.self) { _ in
                 exprSvc.tick()
-
-                let openness = lipSyncSvc.mouthOpenness
-                let viseme = lipSyncSvc.currentViseme
-                let exprWeights = exprSvc.expressionWeights
-                let blinkW = exprSvc.blinkWeight
-
-                guard var comp = target.components[BlendShapeWeightsComponent.self],
-                      var data = comp.weightSet[dataID] ?? comp.weightSet.first else { return }
-
-                // ----- Viseme（口型）-----
-                if !visemeIdxs.isEmpty {
-                    for v in Viseme.vowels {
-                        guard let idx = visemeIdxs[v], idx < data.weights.count else { continue }
-                        let targetW: Float = (v == viseme) ? openness : 0
-                        let current = store.weight(for: v)
-                        let next = current + (targetW - current) * lerpSpeed
-                        store.setWeight(next, for: v)
-                        data.weights[idx] = next
-                    }
-                } else if let idx = fallbackIdx, idx < data.weights.count {
-                    data.weights[idx] = openness
+                var weights: [String: Float] = [:]
+                for vowel in Viseme.vowels {
+                    let target: Float = vowel == lipSyncSvc.currentViseme ? lipSyncSvc.mouthOpenness : 0
+                    let previous = store.weight(for: vowel)
+                    let next = previous + (target - previous) * 0.35
+                    store.setWeight(next, for: vowel)
+                    weights[vowel.shapeName] = next
                 }
-
-                // ----- Expression（主表情）-----
-                // service 已做平滑，每帧直接写
-                for (e, idx) in exprIdxs {
-                    guard idx < data.weights.count else { continue }
-                    data.weights[idx] = exprWeights[e] ?? 0
+                for (expression, weight) in exprSvc.expressionWeights {
+                    if let name = expression.shapeName { weights[name] = weight }
                 }
-
-                // ----- Blink（眨眼 idle）-----
-                if let bi = blinkIdx, bi < data.weights.count {
-                    data.weights[bi] = blinkW
-                }
-
-                comp.weightSet.set(data)
-                target.components.set(comp)
-
-                counter.tick { n in
-                    if n % 60 == 1 {
-                        let _ = viseme?.rawValue ?? "-"
-                        // print("👄 frame#\(n) viseme=\(vName) openness=\(openness) expr=\(exprSvc.currentExpression.rawValue) blink=\(blinkW)")
-                    }
-                }
+                weights[BlinkShape.name] = exprSvc.blinkWeight
+                driver.apply(weights)
             }
-            // print("✅ BlendShape 订阅已注册：viseme=\(visemeIndices.count), expr=\(expressionIndices.count), blink=\(blinkIndex != nil), dataID=\(dataID)")
-            _ = dataID
         } else {
             frameSubscription = nil
-            print("⚠️ BlendShape 订阅失败：target=\(target != nil), viseme=\(visemeIndices.count), expr=\(expressionIndices.count), blink=\(blinkIndex != nil), scene=\(target?.scene != nil)")
+            print("⚠️ 未找到可驱动的面部形态：\(assetName)")
         }
         return true
-    }
-
-    // MARK: - 口型同步挂载
-
-    private func setupLipSync(on character: Entity) -> ModelEntity? {
-        mouthShapeIndex = nil
-        visemeIndices = [:]
-        expressionIndices = [:]
-        blinkIndex = nil
-        lipSyncDataID = nil
-        visemeWeightStore.reset()
-        var allModelEntities: [ModelEntity] = []
-        Self.collectModelEntities(from: character, into: &allModelEntities)
-
-        for modelEntity in allModelEntities {
-            guard let mesh = modelEntity.model?.mesh else { continue }
-            let mapping = BlendShapeWeightsMapping(meshResource: mesh)
-            let component = BlendShapeWeightsComponent(weightsMapping: mapping)
-            modelEntity.components.set(component)
-
-            if let comp = modelEntity.components[BlendShapeWeightsComponent.self],
-               !comp.weightSet.isEmpty,
-               let data = comp.weightSet.max(by: {
-                   FacialShapeNames.score($0.weightNames) < FacialShapeNames.score($1.weightNames)
-               }), FacialShapeNames.score(data.weightNames) > 0 {
-
-                let names = data.weightNames
-                // print("👄 口型同步挂载到 \(modelEntity.name)，共 \(names.count) 个 blend shapes")
-                // print("   weightSet count: \(comp.weightSet.count)，data.id: \(data.id)")
-                // print("   前 10 个名字: \(names.prefix(10).joined(separator: ", "))")
-
-                // ----- 扫描 Viseme 索引 -----
-                var mapping: [Viseme: Int] = [:]
-                let jpNames: [Viseme: String] = [.a: "あ", .i: "い", .u: "う", .e: "え", .o: "お"]
-                for v in Viseme.vowels {
-                    let shapeName = v.shapeName
-                    let jp = jpNames[v] ?? ""
-                    if let idx = names.firstIndex(where: { n in
-                        n == shapeName
-                            || n.hasSuffix("." + shapeName)
-                            || n.hasSuffix("/" + shapeName)
-                            || n == jp
-                    }) {
-                        mapping[v] = idx
-                        // print("   ✅ viseme \(v.rawValue) → [\(idx)] \(names[idx])")
-                    } else {
-                        // print("   ⚠️ 未找到 viseme \(v.rawValue) (\(shapeName))")
-                        _ = shapeName
-                    }
-                }
-
-                // ----- 扫描 Expression 索引（neutral 跳过，没有对应 shape）-----
-                var exprMapping: [FacialExpression: Int] = [:]
-                for e in FacialExpression.allCases {
-                    guard let shapeName = e.shapeName else { continue }
-                    if let idx = names.firstIndex(where: { n in
-                        n == shapeName
-                            || n.hasSuffix("." + shapeName)
-                            || n.hasSuffix("/" + shapeName)
-                    }) {
-                        exprMapping[e] = idx
-                        // print("   ✅ expr \(e.rawValue) → [\(idx)] \(names[idx])")
-                    } else {
-                        // print("   ⚠️ 未找到 expr \(e.rawValue) (\(shapeName))")
-                        _ = shapeName
-                    }
-                }
-
-                // ----- 扫描 Blink 索引 -----
-                var blinkIdx: Int? = nil
-                let blinkName = BlinkShape.name
-                if let idx = names.firstIndex(where: { n in
-                    n == blinkName
-                        || n.hasSuffix("." + blinkName)
-                        || n.hasSuffix("/" + blinkName)
-                }) {
-                    blinkIdx = idx
-                    // print("   ✅ blink → [\(idx)] \(names[idx])")
-                } else {
-                    // print("   ⚠️ 未找到 blink shape (\(blinkName))")
-                }
-
-                visemeIndices = mapping
-                expressionIndices = exprMapping
-                blinkIndex = blinkIdx
-                visemeWeightStore.reset()
-                lipSyncDataID = data.id
-                mouthShapeIndex = mapping[.a]
-                return modelEntity
-            } else {
-                modelEntity.components.remove(BlendShapeWeightsComponent.self)
-            }
-        }
-        print("⚠️ 未找到带 blend shapes 的 mesh，口型同步不可用")
-        return nil
-    }
-
-    private static func collectModelEntities(from entity: Entity, into out: inout [ModelEntity]) {
-        if let m = entity as? ModelEntity, m.model != nil {
-            out.append(m)
-        }
-        for child in entity.children {
-            collectModelEntities(from: child, into: &out)
-        }
     }
 
     // MARK: - 播放动画
