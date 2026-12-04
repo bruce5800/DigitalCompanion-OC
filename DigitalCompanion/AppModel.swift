@@ -144,10 +144,11 @@ class AppModel {
     /// 用户侧 Persona（昵称 + 自我介绍），用于 Prompt 里的 {{user}} 宏
     var userPersona: UserPersona = UserPersonaStore.load()
 
-    /// 新角色的导出身高约为 1 m；在沉浸空间中统一放大到约 1.55 m。
+    /// 原版保持约 1.55 m；Q版按原显示比例的一半呈现（缩放 0.775）。
     static func immersiveModelScale(for fileName: String) -> Float {
         // 按正在挂载的资源判断；加载期间角色选择可能已变化。
-        if fileName.hasPrefix("shenmeiq_") || fileName.hasPrefix("kemeiq_") || fileName.hasPrefix("xiaochaiq_") { return 1.55 }
+        if fileName.hasPrefix("shenmeiq_") || fileName.hasPrefix("kemeiq_") { return 0.6 }
+        if fileName.hasPrefix("xiaochaiq_") { return 0.775 }
         return CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
     }
 

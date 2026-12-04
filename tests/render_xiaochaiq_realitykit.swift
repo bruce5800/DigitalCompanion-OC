@@ -65,6 +65,15 @@ import Combine
         await settle(); await shot("body")
         camera.look(at: [0,0.665,0.05], from: [0,0.665,0.75], relativeTo: nil)
         state.values = [:]; await settle(); await shot("neutral")
+        for (name, from) in [
+            ("jaw_low_front", SIMD3<Float>(0,0.40,0.60)),
+            ("jaw_low_angle", SIMD3<Float>(0.40,0.40,0.55)),
+            ("jaw_low_other_side", SIMD3<Float>(-0.40,0.40,0.55))
+        ] {
+            camera.look(at: [0,0.565,0.05], from: from, relativeTo: nil)
+            await settle(); await shot(name)
+        }
+        camera.look(at: [0,0.665,0.05], from: [0,0.665,0.75], relativeTo: nil)
         state.values = ["viseme_a": 0.85]; await settle(); await shot("mouth_a")
         state.values = ["expr_blink": 1]; await settle(); await shot("blink")
         state.values = ["expr_smile": 0.8]; await settle(); await shot("smile")

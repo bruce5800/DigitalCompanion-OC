@@ -6,6 +6,8 @@ from pathlib import Path
 import argparse,importlib.util,json,numpy as np
 from scipy.spatial.transform import Rotation,Slerp
 from pxr import Usd,UsdGeom,UsdSkel,UsdShade,Sdf,Vt,Gf
+from repair_xiaochaiq_sclera import repair_left_sclera
+from refine_xiaochaiq_shoulders import narrow_usd_shoulders
 CLIPS={'idle','happy','head_nod_yes','look_around','sad_idle','shaking_head_no','sitting_idle','talking','thankful','thinking','walking','waving'}
 def sample(src,animation,prefixes):
  joints=src.joints;indices={n:i for i,n in enumerate(joints)};channels={};end=0.
@@ -22,7 +24,8 @@ def sample(src,animation,prefixes):
    if (node,prop) not in channels:data=np.tile(n.get(prop,default),(count,1))
    else:
     t,v,kind=channels[node,prop]
-    if kind=='STEP':data=v[np.clip(np.searchsorted(t,times,side='right')-1,0,len(t)-1)]
+    if len(t)==1:data=np.tile(v[0],(count,1))
+    elif kind=='STEP':data=v[np.clip(np.searchsorted(t,times,side='right')-1,0,len(t)-1)]
     elif prop=='rotation':data=Slerp(t,Rotation.from_quat(v))(np.clip(times,t[0],t[-1])).as_quat()
     else:data=np.column_stack([np.interp(times,t,v[:,i]) for i in range(v.shape[1])])
    sampled[prop]=data
@@ -60,10 +63,23 @@ def build(args):
   g=m.GLB(path);assert len(g.g['animations'])==1;name=g.g['animations'][0]['name'];assert name not in sources;sources[name]=g
  assert set(sources)==CLIPS,set(sources)^CLIPS;src=sources['idle'];names,prefixes,rest=m.skel_info(src);out=args.output;out.mkdir(parents=True,exist_ok=True);assert not any(out.iterdir()),'Output must be empty';anchor='xiaochaiq_idle.usdc';stage=Usd.Stage.CreateNew(str(out/anchor));root=UsdGeom.Xform.Define(stage,'/root');stage.SetDefaultPrim(root.GetPrim());UsdSkel.Root.Define(stage,'/root/Armature');skel=UsdSkel.Skeleton.Define(stage,m.SKELETON);skel.CreateJointsAttr(names);skel.CreateRestTransformsAttr(Vt.Matrix4dArray.FromNumpy(rest.transpose(0,2,1)));skel.CreateBindTransformsAttr(Vt.Matrix4dArray.FromNumpy(np.linalg.inv(src.acc(src.skin['inverseBindMatrices']).reshape(-1,4,4).astype(float))));UsdSkel.BindingAPI.Apply(skel.GetPrim()).CreateAnimationSourceRel().SetTargets([Sdf.Path(m.ANIM)])
  mats=m.build_materials(stage,src,'xiaochaiq',out);groups=m.mesh_groups(src,'xiaochaiq')
+ # Motion-set seam repair added an oversized shell over the original high collar.
+ # Both seam-repair shells protrude at low angles; keep the original face/collar.
+ groups.pop('Neck_InnerSeal',None)
+ groups.pop('Head_InnerSeal',None)
  for label,parts in groups.items():
   mesh=m.build_mesh(stage,src,parts,label,mats)
   if label in ['Hair_Main','Hair_FrontLocks','Hair_Loose']:reverse_faces(mesh,True)
   elif label in ['Skirt','Sleeves','Head_Decor','Torso','Mouth_Interior','XiaochaiQ_Tail_Source','XiaochaiQ_Wing_L','XiaochaiQ_Wing_R','XiaochaiQ_Wing_L_Root','XiaochaiQ_Wing_R_Root']:reverse_faces(mesh,True)
+ repair_left_sclera(stage)
+ # Native direct-joint files have intentionally zeroed closed-eye shapes.
+ # Preserve the semantic schema even though the converter omits zero deltas.
+ for label in ['Head_Face','Eye_Surface','EyeSocket_Backfill']:
+  prim=stage.GetPrimAtPath('/root/Armature/'+label);binding=UsdSkel.BindingAPI(prim);bn=list(binding.GetBlendShapesAttr().Get() or []);bp=list(binding.GetBlendShapeTargetsRel().GetTargets())
+  for name in ['expr_blink','expr_wink','expr_wink_r']:
+   if name in bn:continue
+   shape=UsdSkel.BlendShape.Define(stage,prim.GetPath().AppendChild(name));shape.CreatePointIndicesAttr([0]);shape.CreateOffsetsAttr([Gf.Vec3f(0)]);bn.append(name);bp.append(shape.GetPath())
+  binding.CreateBlendShapesAttr(bn);binding.CreateBlendShapeTargetsRel().SetTargets(bp)
  # Unapproved eyelid motion is excluded from this fallback App release.
  for prim in list(stage.Traverse()):
   if prim.IsA(UsdSkel.BlendShape) and prim.GetName() in {'expr_blink','expr_wink','expr_wink_r'}:
@@ -81,6 +97,10 @@ def build(args):
   anim.CreateBlendShapesAttr(['corrective_seated_skirt']);values=Vt.FloatArray([1. if clip=='sitting_idle' else 0.]);attr=anim.CreateBlendShapeWeightsAttr();attr.Set(values,0);attr.Set(values,len(rot)-1)
   target.GetRootLayer().Save();assert list(attr.Get((len(rot)-1)/2))==list(values)
   report.append({'clip':clip,'samples':len(rot),'joints':len(j),'garment_corrective':float(values[0])});print('USD_DONE',clip,len(rot),flush=True)
- args.report.write_text(json.dumps({'assets':str(out),'clips':report,'meshes':list(groups),'facial_animation_baked':False},indent=2)+'\n')
+ if args.shoulder_mode=='direct-joint':
+  root.GetPrim().CreateAttribute('companion:shoulderStructure',Sdf.ValueTypeNames.String,custom=True).Set('direct-arm-joint-v006')
+  root.GetPrim().CreateAttribute('companion:upperArmPivotX',Sdf.ValueTypeNames.Float,custom=True).Set(.085);stage.GetRootLayer().Save();shoulder_report={'mode':'direct-joint','upper_arm_pivot_abs_x_m':.085,'source_geometry_and_animations_already_adapted':True}
+ else:shoulder_report=narrow_usd_shoulders(out)
+ args.report.write_text(json.dumps({'shoulder_refinement':shoulder_report,'assets':str(out),'clips':report,'meshes':list(groups),'facial_animation_baked':False},indent=2)+'\n')
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('--converter',type=Path,required=True);p.add_argument('--inputs',type=Path,nargs='+',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--report',type=Path,required=True);build(p.parse_args())
+ p=argparse.ArgumentParser();p.add_argument('--converter',type=Path,required=True);p.add_argument('--inputs',type=Path,nargs='+',required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--report',type=Path,required=True);p.add_argument('--shoulder-mode',choices=['legacy-inset','direct-joint'],default='legacy-inset');build(p.parse_args())
