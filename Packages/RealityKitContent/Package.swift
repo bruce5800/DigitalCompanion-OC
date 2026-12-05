@@ -41,6 +41,8 @@ let package = Package(
                 .copy("kemeiq"),
                 .copy("xiaochai"),
                 .copy("xiaochaiq"),
+                .copy("jinmei"),
+                .copy("jinmeiq"),
             ],
             swiftSettings: [
                 .enableUpcomingFeature("MemberImportVisibility")

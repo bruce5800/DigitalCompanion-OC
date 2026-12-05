@@ -57,6 +57,8 @@ struct AppleVoiceProfile {
             return chineseFemale(pitch: 0.97, speed: 0.90)
         case "xiaochai":
             return chineseFemale(pitch: 1.015, speed: 0.94)
+        case "jinmei":
+            return chineseFemale(pitch: 1.03, speed: 1.00)
         default:
             if let name = persona.appleVoicePreset, let profile = preset(named: name) {
                 return profile

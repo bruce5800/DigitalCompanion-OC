@@ -61,6 +61,15 @@ class AppModel {
         }
     }
 
+    var jinmeiAppearance = CharacterAppearance(
+        rawValue: UserDefaults.standard.string(forKey: CharacterAppearance.preferenceKey(for: "jinmei")) ?? ""
+    ) ?? .original {
+        didSet {
+            UserDefaults.standard.set(jinmeiAppearance.rawValue,
+                                      forKey: CharacterAppearance.preferenceKey(for: "jinmei"))
+        }
+    }
+
     var supportsAppearanceVariants: Bool {
         CharacterAppearance.supportedPersonaIDs.contains(currentPersona?.id ?? "")
     }
@@ -71,6 +80,7 @@ class AppModel {
             case "shenmei": shenmeiAppearance
             case "kemei": kemeiAppearance
             case "xiaochai": xiaochaiAppearance
+            case "jinmei": jinmeiAppearance
             default: .original
             }
         }
@@ -79,6 +89,7 @@ class AppModel {
             case "shenmei": shenmeiAppearance = newValue
             case "kemei": kemeiAppearance = newValue
             case "xiaochai": xiaochaiAppearance = newValue
+            case "jinmei": jinmeiAppearance = newValue
             default: break
             }
         }
@@ -147,7 +158,7 @@ class AppModel {
     /// 原版保持约 1.55 m；Q版按原显示比例的一半呈现（缩放 0.775）。
     static func immersiveModelScale(for fileName: String) -> Float {
         // 按正在挂载的资源判断；加载期间角色选择可能已变化。
-        if fileName.hasPrefix("shenmeiq_") || fileName.hasPrefix("kemeiq_") { return 0.6 }
+        if fileName.hasPrefix("shenmeiq_") || fileName.hasPrefix("kemeiq_") || fileName.hasPrefix("jinmeiq_") { return 0.6 }
         if fileName.hasPrefix("xiaochaiq_") { return 0.775 }
         return CharacterRoster.featuredIDs.contains(where: { fileName.hasPrefix($0 + "_") }) ? 1.55 : 1.0
     }

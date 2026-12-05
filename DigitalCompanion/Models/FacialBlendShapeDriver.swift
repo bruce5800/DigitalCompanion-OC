@@ -15,8 +15,10 @@ final class FacialBlendShapeDriver {
     var bindingCount: Int { bindings.count }
 
     private let disabledSemantics: Set<String>
+    private let assetName: String
 
     init(root: Entity, assetName: String = "") {
+        self.assetName = assetName
         disabledSemantics = FacialShapeNames.disabledSemantics(for: assetName)
         func visit(_ entity: Entity) {
             if let model = entity as? ModelEntity, let mesh = model.model?.mesh {
@@ -49,6 +51,7 @@ final class FacialBlendShapeDriver {
     }
 
     func apply(_ weights: [String: Float]) {
+        let weights = FacialShapeNames.runtimeWeights(weights, assetName: assetName)
         for binding in bindings {
             guard let entity = binding.entity,
                   var component = entity.components[BlendShapeWeightsComponent.self],

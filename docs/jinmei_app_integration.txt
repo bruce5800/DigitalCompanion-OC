@@ -1,0 +1,35 @@
+金妹双版本 App 接入（2026-12-05）
+
+在角色列表选择“金妹”，通过已有外观切换控件选择原版/Q版。
+同一persona ID jinmei、聊天记录和12个API动作ID不变；Q版仅将资源名映射到jinmeiq_*。
+外观偏好独立保存为 jinmei.modelAppearance.v1；原版显示缩放1.55，Q版0.6。
+共享CompanionCore增加金妹最小角色卡、512头像与角色入口；未改动其他角色人设。
+内置中文女声使用独立的音高/语速配置，可继续细化人设与声音。
+
+资源
+Packages/RealityKitContent/Sources/RealityKitContent/jinmei 和 jinmeiq。
+各12动作，49骨，头发/裙摆/尾巴27条次级骨骼烘焙，非实时布料模拟。
+原版emission-only材质转换为USD unlit贴图，避免变黑；Q版口周和尾根顶点色
+烘焙为RGB小图集 + faceVarying UV，避免RealityKit不支持float3读取导致黑块。
+薄片采用独立背面顶点/反向法线并同步复制权重和形态键，避免共享反面导致法线抵消。
+原版保留9个面部语义，Q版8个；未伪造Q版笑脸等不存在的形态键。
+身体动画未烘焙面部权重，继续由App眨眼/口型服务逐帧写入。
+金妹专用权重保护：双眼与单眼不重复闭合，五元音归一；其他角色不受影响。
+
+验证
+visionOS Simulator Debug：xcodebuild成功，未签名、未自动部署Vision Pro。
+实际App包内24动作RealityKit加载、clone、播放/seek、面部多集合联动测试通过。
+Q版8个面部集合：4口型集合、5眨眼集合；缓存模板未被运行时权重污染。
+共享角色与资源4项测试通过；原版/Q版12动作路由和独立偏好检查通过。
+macOS RealityKit实渲检查原版和Q版全身、眼白、口周、张嘴、闭眼、坐姿。
+设备帧率、实机动作衔接、真实TTS音频时序仍待用户体验验收。
+之前记录的袖口饰带/坐姿裙摆接触残余仍保留；用户已接受当前外观并授权接入。
+
+重跑
+bash tests/run_jinmei_checks.sh /absolute/path/to/RealityKitContent_RealityKitContent.bundle
+swift test --package-path /Users/lizhuolun/Desktop/DigitalCompanion/CompanionCore --filter 'BuiltinCharacterResourcesTests|CharacterPreferencesTests'
+工具：tools/prepare_jinmei_motion_rigs.py、retarget_jinmei_motion_sets.py、
+bake_jinmei_motion_physics.py、export_jinmei_assets.py、jinmei_usd_colors.py。
+验证：tools/validate_jinmei_exports.py、tests/verify_jinmei_realitykit.swift。
+
+本轮未调用付费API或上传模型；原生建模文件未覆盖，其他角色资源未改。

@@ -7,6 +7,21 @@ enum FacialShapeNames {
         assetName.hasPrefix("xiaochaiq_") ? ["expr_blink", "expr_wink", "expr_wink_r"] : []
     }
 
+    /// Jinmei's bilateral and own-eye morphs share vertices: never add both
+    /// at full strength. Mouth support likewise expects normalized vowels.
+    static func runtimeWeights(_ weights: [String: Float], assetName: String) -> [String: Float] {
+        guard assetName.hasPrefix("jinmei_") || assetName.hasPrefix("jinmeiq_") else { return weights }
+        var result = weights.mapValues { $0.isFinite ? min(1, max(0, $0)) : 0 }
+        let blink = result["expr_blink"] ?? 0
+        for key in ["expr_wink", "expr_wink_r"] {
+            result[key] = max(0, (result[key] ?? 0) - blink)
+        }
+        let vowels = ["viseme_a", "viseme_i", "viseme_u", "viseme_e", "viseme_o"]
+        let divisor = max(1, vowels.reduce(Float(0)) { $0 + (result[$1] ?? 0) })
+        for key in vowels { result[key] = (result[key] ?? 0) / divisor }
+        return result
+    }
+
     static func semanticName(_ name: String) -> String? {
         let leaf = name.split(whereSeparator: { $0 == "/" || $0 == "." }).last.map(String.init) ?? name
         let aliases = ["あ": "viseme_a", "い": "viseme_i", "う": "viseme_u", "え": "viseme_e", "お": "viseme_o"]

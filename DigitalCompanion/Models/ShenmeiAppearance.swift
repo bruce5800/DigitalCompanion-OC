@@ -6,7 +6,7 @@ enum CharacterAppearance: String, CaseIterable {
     case chibi
 
     static let preferenceKey = "shenmei.modelAppearance.v1"
-    static let supportedPersonaIDs: Set<String> = ["shenmei", "kemei", "xiaochai"]
+    static let supportedPersonaIDs: Set<String> = ["shenmei", "kemei", "xiaochai", "jinmei"]
 
     static func preferenceKey(for personaID: String) -> String {
         "\(personaID).modelAppearance.v1"

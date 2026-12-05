@@ -185,6 +185,7 @@ struct APIKeySetupView: View {
         case "shenmei": return "嗨，我是深妹！要不要交换一件今天的小事？"
         case "kemei": return "你好，我是克妹。别着急，我们慢慢聊。"
         case "xiaochai": return "我是小柴。想说就说吧……我听着呢。"
+        case "jinmei": return "你好，我是金妹。今天想聊点什么？"
         default: return "你好。想聊聊今天过得怎么样吗？"
         }
     }
