@@ -1,5 +1,5 @@
 """Convert staged Jinmei GLBs to App-style shared USDC sets. Never installs into App.
-Retains Q perioral COLOR_0 via displayColor instead of dropping the skin field.
+Retains perioral/tail COLOR_0 via baked RGB atlases, supported by RealityKit.
 """
 import importlib.util,json,sys,hashlib
 from pathlib import Path
@@ -23,14 +23,21 @@ def build_mesh(stage,src,parts,label,mats):
  bake(mesh,stage,values,colored_materials,CURRENT_OUTPUT)
  return mesh
 m.build_mesh=build_mesh
-for prefix in ['jinmei','jinmeiq']:
- path=ROOT/'物理'/f'{prefix}_physics.glb';src=m.GLB(path);src.expressions=MAP
- # Blender emission-only materials are valid glTF but the generic converter
- # only understands base/unlit shading. Translate without touching source GLB.
- for mat in src.g['materials']:
-  pbr=mat.setdefault('pbrMetallicRoughness',{})
-  if pbr.get('baseColorFactor')==[0,0,0,1] and 'emissiveFactor' in mat:
-   pbr['baseColorFactor']=mat['emissiveFactor']+[1];mat.setdefault('extensions',{})['KHR_materials_unlit']={}
-   if 'emissiveTexture' in mat:pbr['baseColorTexture']=mat['emissiveTexture']
- out=ROOT/'USD候选'/prefix;CURRENT_OUTPUT=out;out.parent.mkdir(exist_ok=True);m.build_set(src,prefix,out)
- (out/'staging_manifest.json').write_text(json.dumps({'prefix':prefix,'source':str(path),'source_sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'converter_sha256':hashlib.sha256(BASE.read_bytes()).hexdigest(),'expression_mapping':MAP,'clips':sorted(m.CLIPS),'vertex_color_preserved':True,'app_installed':False,'app_ready':False,'requires_visual_review':['Q automatic body weights','seated garment contact','hair and tail collisions','RealityKit material/blendshape playback']},indent=2))
+def main():
+ global ROOT,CURRENT_OUTPUT
+ import argparse
+ p=argparse.ArgumentParser();p.add_argument('--root',type=Path,default=ROOT);p.add_argument('--prefix',nargs='+',choices=['jinmei','jinmeiq'],default=['jinmei','jinmeiq']);args=p.parse_args();ROOT=args.root
+ for prefix in args.prefix:
+  path=ROOT/'物理'/f'{prefix}_physics.glb';src=m.GLB(path);src.expressions=MAP
+  # Blender emission-only materials are valid glTF but the generic converter
+  # only understands base/unlit shading. Translate without touching source GLB.
+  for mat in src.g['materials']:
+   if mat.get('name')=='Jinmei_DeviceTail_Patch':mat.setdefault('extensions',{})['KHR_materials_unlit']={}
+   pbr=mat.setdefault('pbrMetallicRoughness',{})
+   if pbr.get('baseColorFactor')==[0,0,0,1] and 'emissiveFactor' in mat:
+    pbr['baseColorFactor']=mat['emissiveFactor']+[1];mat.setdefault('extensions',{})['KHR_materials_unlit']={}
+    if 'emissiveTexture' in mat:pbr['baseColorTexture']=mat['emissiveTexture']
+  out=ROOT/'USD候选'/prefix;CURRENT_OUTPUT=out;out.parent.mkdir(exist_ok=True);m.build_set(src,prefix,out)
+  (out/'staging_manifest.json').write_text(json.dumps({'prefix':prefix,'source':str(path),'source_sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'converter_sha256':hashlib.sha256(BASE.read_bytes()).hexdigest(),'expression_mapping':MAP,'clips':sorted(m.CLIPS),'vertex_color_preserved':True,'app_installed':False,'app_ready':False,'requires_visual_review':['Q automatic body weights','seated garment contact','hair and tail collisions','RealityKit material/blendshape playback']},indent=2))
+
+if __name__=='__main__':main()

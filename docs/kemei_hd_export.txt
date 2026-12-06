@@ -1,0 +1,89 @@
+高精度克妹动作资源重导出
+======================
+源：/Users/lizhuolun/Documents/blender模型2/克妹/克妹/克妹.pmx
+独立交付目录：/Users/lizhuolun/Documents/blender模型2/克妹/App交付/v001_高精度
+不覆盖原 PMX、贴图或旧版精修 Blend；旧 App 资源先备份到交付目录。
+
+工具链
+------
+Blender 4.2 + mmd_tools + Rokoko Studio Live；使用现有通用 Mixamo FBX。
+参考 DigitalCompanion/tools/blend_pipeline/export_character_usdc_set.py
+和 tools/mmd_pipeline/06_rebake_physics.py 的共享锚点及物理烘焙方式。
+本仓库新增：
+  tools/export_kemei_hd_motions.py：PMX 导入、材质重建、显式骨架重定向、Bullet 预滚/烘焙。
+  tools/export_kemei_hd_usd.py：12 个 GLB 合并为 kemei_idle 锚点及 11 个动作薄层。
+  tools/validate_kemei_hd_assets.py：拓扑、权重、时序、纹理和非有限值检查。
+  tests/verify_kemei_hd_realitykit.swift：RealityKit 加载、克隆、播放和表情驱动检查。
+  tests/render_kemei_hd_realitykit.swift：RealityKit 全身/脸部/坐姿截图。
+
+保留内容
+--------
+保留新版原生拓扑、UV、蒙皮、原生口型/表情。
+显式映射 MMD 的 D 变形腿骨；禁用冲突 IK，保留未映射的付与/扭转约束后视觉烘焙。
+关节改成唯一 ASCII 名，避免通用转换器将日文骨名压缩为相同 USD 标识。
+还原原生基础色、ORM、法线和眼部自发光，不套用旧 Blend 的烘焙 toon 贴图。
+13 项语义表情：5 个元音及微笑、大笑、悲伤、生气、惊讶、眨眼、左右单眼。
+表情不烘入动作；由现有 App FacialBlendShapeDriver 驱动。
+行走去前后根位移；App 继续控制场景走位。
+USD 基础身高归一化为 1m，保留 App 现有 1.55 倍显示缩放。
+按实际鞋面顶点逐帧校正脚底高度。
+
+边界
+----
+Bullet 来自原 PMX 刚体/关节，非三角布料模拟；不保证所有裙摆/发丝的自碰撞。
+本地 RealityKit 截图/加载检查不等同于 visionOS 真机验证。
+新版为 PBR 造型，不会与旧 toon 简化模型保持完全相同观感。
+
+稳定化与验证细节
+----------------
+原生 Bullet 烘焙结果保存在“动作”子目录，属于中间文件，不能跳过 USD 稳定化直接接入。
+最终 App 资源恢复物理链的原生局部段长，保留限幅的烘焙旋转：头发 12°，其余 5°。
+这避免 MMD COPY_LOCATION/STRETCH 辅助链在坐姿上回拉到站姿世界锚点。
+烘焙后剔除没有蒙皮或有效后代的求解辅助叶骨；保留所需祖先。
+薄衣/发片使用独立反向顶点和法线，脸部不重复反向面，防止合并法线抵消。
+ORM 的 G/B 拆为单通道贴图再接 USD，避免 RealityKit 标量通道读取差异。
+相同贴图按内容去重；未被材质引用的中间贴图不打入 App。
+坐姿沿用 refine_seated_skirts.py 的腿部胶囊避让/膝上垂布导引，
+只覆盖坐姿层的裙装 points/normals，不篡改其他动作或面部权重。
+
+复现顺序（在仓库根目录运行）
+--------------------------
+1. Blender 4.2 --background --python-exit-code 1 --python tools/export_kemei_hd_motions.py
+   -- --output <交付目录>/动作
+   已有 prepared.blend 时可加 --reuse-prepared --clips <动作名...>。
+2. python3 tools/export_kemei_hd_usd.py --input <交付目录>/动作 --output <新目录>/App资源
+3. python3 tools/refit_kemei_hd_seated.py --assets <App资源目录>
+   --source <交付目录>/动作/source.json --report <检查目录>/seated.json
+4. bash tests/run_kemei_hd_checks.sh <App资源目录>
+5. 编译并运行 tests/render_kemei_hd_clips.swift 检查 12 动作的早/中/晚帧。
+6. 验证后安装 PNG/USDC；当前 Package.swift 已整体 .copy("kemei")，无需改接入代码。
+
+手臂参考校准
+------------
+PMX 是 A-pose，通用 FBX 是 T-pose。仅使用 Rokoko REST 会将待机双手推到身体后方。
+USD 阶段沿用 retarget_mixamo_named_glb.py 的临时 T 参考机制校准肩后整条手臂链，
+不改原生网格、骨长、UV 或 bindTransforms。Idle/Waving 双手位置已与原 FBX
+归一化采样对照，校准后四组误差均降低；详见交付目录检查/arm_reference_comparison.json。
+
+v002 头身比调整（后续覆盖 v001 接入结果）
+---------------------------------------
+用户要求头部放大至接近旧版。使用 tools/resize_kemei_hd_head.py 对未调整的完整资源集
+执行 --factor 1.30；Head 静态姿态和 12 个动画的 Head scale 同步修改。
+头发、眼睛、头饰、表情随骨架统一缩放；不改网格、UV、贴图、蒙皮、bindTransforms、
+表情偏移或身体动作旋转/位移。整体归一化继续保持中性身高 1m。
+测量：新版原始 7.203 头身 -> 5.745；旧版参考 5.750，比例差约 0.08%。
+交付：/Users/lizhuolun/Documents/blender模型2/克妹/App交付/v002_头身比调整
+完整调整前备份保留在该目录，原 PMX/Blend 不修改。
+回归检查：tests/check_kemei_head_resize.py <调整前目录> <调整后目录> --report <报告路径>
+未来从 GLB 重导出时，先执行 v001 的导出/坐姿修正，再执行本头身比后处理。
+
+v004 头部放大倍率调整为 20%
+-------------------------
+当前头部目标改为原始尺寸的 1.20 倍（不是在 1.30 倍上再放大）。
+直接以 v003 裙饰稳定版为输入，使用 resize_kemei_hd_head.py：
+  --factor 1.20 --replace-existing
+工具读取原绝对倍率 1.30，以 1.20/1.30 调整 Head rest，并按原 half 精度
+倍率消除动画缩放的既有量化误差，保留全部非头部缩放和所有旋转/位移动作。
+头身比约 6.15，总身高中性归一化保持 1m；裙饰稳定化版本标记和动画保留。
+交付：/Users/lizhuolun/Documents/blender模型2/克妹/App交付/v004_头部放大20
+回归 checker 可通过 --from-factor 1.30 --factor 1.20 验证重新定标范围。

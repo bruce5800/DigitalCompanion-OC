@@ -1,0 +1,30 @@
+原版金妹实机返修 2026-12-05
+
+问题与修复
+1. 下颌/口周旧权重按高度混合颈骨和头骨，转头时形成拉伸。
+   现让脸部随头骨整体运动，仅在下颌以下的颈部平滑过渡。
+   中性脸型和所有原表情坐标不改；1308个保护面部点的三轴±20/35度测试通过。
+2. 尾巴真实缺失侧壁，34条开放边。
+   新增35顶点、68面，与原边界共顶点焊接；边界/非流形边均为0，法线朝外。
+   原2593个尾巴顶点、原UV、十骨链和动作/物理采样均保留。
+   新补片衔接原生颜色，近看高频毛发纹路仍为近似延续。
+
+交付与验证
+App目录 jinmei 的共享idle层和补片贴图已更新，其他11层自动引用该共享网格。
+Q版及其他角色资产逐文件哈希保持不变。
+visionOS模拟器构建成功，构建包内24动作RealityKit加载/播放与眼口驱动回归通过。
+RealityKit实际渲染复核待机、转头、点头、张嘴、闭眼、坐姿和尾巴正反面。
+仍待用户更新安装后的实机复测，不把桌面渲染当成真机验收。
+
+复测方法
+重新构建安装到设备，并完全退出、重启App，避免旧Entity缓存仍在使用。
+选择金妹“原版”，观察点头/环顾/说话时下颌，再从正面看尾巴。
+不需要清空聊天记录或重置角色偏好。
+
+生产记录和回退
+/Users/lizhuolun/Documents/blender模型2/金妹/App交付/v002_实机返修/app_device_repair_report.json
+回退USD、修复工程和完整测试日志均在同目录；原生v007和Q版v003未覆盖。
+重建：Blender运行 tools/repair_jinmei_device_mesh.py（输入原App rig候选），
+python3 tools/transfer_jinmei_device_clips.py，
+python3 tools/export_jinmei_assets.py --root /Users/lizhuolun/Documents/blender模型2/金妹/App交付/v002_实机返修 --prefix jinmei。
+以上工具仅生成独立候选目录，安装需显式复制jinmei资源文件。

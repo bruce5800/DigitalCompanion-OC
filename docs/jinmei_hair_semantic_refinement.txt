@@ -1,0 +1,6 @@
+原版头发交叉错分精修（2026-12-05）
+来源/报告：/Users/lizhuolun/Documents/blender模型2/金妹/App交付/v004_原版语义精修/app_hair_refinement_report.json
+34网格、53骨；新增左右各两节前发链；12动作重烘焙31条次级骨骼。
+原31919面片静止坐标、UV、材质逐面校验一致。23个非目标网格及旧49骨骼原始矩阵未改。
+RealityKit候选12动作、已编译App两版24动作和路由/表情回归通过。visionOS Simulator Debug构建成功。
+未改Q版及其他角色；旧资源和最终归档已备份于v004目录。实机复测待完成，非完整布料自碰撞。
