@@ -86,24 +86,49 @@ def compose_phone(source_name: str, output_name: str, headline: str, subtitle: s
     )
 
 
+def compose_hero_banner(source: Image.Image, output: Path, headline: str, subtitle: str,
+                        brand: str = "炉边"):
+    """A compact hero header whose title is centered on the full image, not the logo."""
+    canvas = source.convert("RGBA").copy()
+    panel = Image.new("RGBA", canvas.size)
+    ImageDraw.Draw(panel).rounded_rectangle(
+        (100, 40, 3740, 240), radius=44,
+        fill=(255, 242, 226, 240), outline=(255, 255, 255, 180), width=3,
+    )
+    canvas.alpha_composite(panel)
+    canvas.alpha_composite(rounded_icon(80), (150, 90))
+    draw = ImageDraw.Draw(canvas)
+    ink = (91, 49, 44)
+    draw.text((265, 130), brand, font=font(40, True), fill=ink, anchor="lm")
+    draw.text((1920, 108), headline, font=font(84 if len(headline) < 25 else 76, True), fill=ink, anchor="mm")
+    draw.text((1920, 190), subtitle, font=font(34), fill=(126, 79, 72), anchor="mm")
+    canvas.convert("RGB").save(output)
+
+
 def compose_vision(source_name: str, output_name: str, headline: str, subtitle: str,
                    directory: Path = VISION_DIR, brand: str = "炉边"):
     source = Image.open(directory / source_name).convert("RGBA")
     if source.size != (3840, 2160):
         raise ValueError(f"Expected a native 3840×2160 Vision Pro capture: {source_name}")
     hero = source_name == "01-hero-raw.png"
-    workshop = source_name == "06-avatar-studio-raw.png"
     if hero:
-        # Crop room margins only; keep the actual chat and character together.
-        source = source.crop((550, 270, 3750, 2070)).resize(source.size, Image.Resampling.LANCZOS)
+        compose_hero_banner(source, directory / output_name, headline, subtitle, brand)
+        return
+    workshop = source_name == "06-avatar-studio-raw.png"
+    pair = source_name in {
+        "02-immersive-kemei-raw.png", "03-immersive-xiaochai-raw.png",
+        "04-immersive-shenmei-raw.png", "08-immersive-jinmei-raw.png",
+    }
+    # Keep the native framing: all four original/chibi pairs must remain visible.
     canvas = source.copy()
 
-    # Keep the caption on the left, clear of the app controls and character.
-    if hero:
-        left, top, right, bottom = 78, 85, 1085, 620
-        logo, heading, sub = 86, 121, 42
-    elif workshop:
+    # Pair portraits occupy the left/center; keep their captions in the empty
+    # upper-right. Feature captures retain their original left-hand captions.
+    if workshop:
         left, top, right, bottom = 145, 124, 1330, 670
+        logo, heading, sub = 90, 80, 36
+    elif pair:
+        left, top, right, bottom = 2260, 124, 3700, 670
         logo, heading, sub = 90, 80, 36
     else:
         left, top, right, bottom = 145, 124, 1490, 670
@@ -133,7 +158,9 @@ def compose_vision(source_name: str, output_name: str, headline: str, subtitle: 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=ROOT, help="root containing the captured locale folders")
-    root = parser.parse_args().directory
+    parser.add_argument("--platform", choices=["all", "vision", "iphone"], default="all")
+    args = parser.parse_args()
+    root = args.directory
     phone_specs = [
         ("01-chat-raw.png", "01-listens.png", "随时有人，\n认真听你说", "从一句“今天有点累”开始。"),
         ("02-chat-kemei-raw.png", "02-thinks-with-you.png", "不只回应，\n也陪你理清思绪", "把压力拆小一点，把下一步看清一点。"),
@@ -142,19 +169,22 @@ def main():
         ("05-memory-raw.png", "05-remembers.png", "越聊越懂你", "记住你的偏好，也珍藏共同经历。"),
     ]
     for spec in phone_specs:
-        compose_phone(*spec, directory=root / "zh-Hans" / "iPhone")
+        if args.platform != "vision":
+            compose_phone(*spec, directory=root / "zh-Hans" / "iPhone")
 
     vision_specs = [
-        ("01-hero-raw.png", "01-spatial-chat.png", "陪伴，\n就在眼前", "和深妹在你的空间聊一会儿。"),
+        ("01-hero-raw.png", "01-spatial-chat.png", "把可爱抱在怀里", "四位伙伴 · 原版与 Q 版形象展示"),
         ("02-immersive-kemei-raw.png", "02-companion-kemei.png", "克妹，\n陪你慢慢理清", "先看清最重要的那一件事。"),
         ("03-immersive-xiaochai-raw.png", "03-companion-xiaochai.png", "小柴，\n多想一步", "关心藏在不起眼的小细节里。"),
         ("04-immersive-shenmei-raw.png", "04-companion-shenmei.png", "一点日常，\n也能聊得有趣", "活泼的深妹，也愿意安静地听。"),
         ("05-gesture-guide-raw.png", "05-gesture-interaction.png", "挥挥手，\n她就会回应", "握拳说话、挥手招呼，用手势自然互动。"),
         ("06-avatar-studio-raw.png", "06-character-workshop.png", "在角色工坊，\n设计她的样子", "发型、服饰、发色与声线，由你选择。"),
         ("07-movement-mode-raw.png", "07-movement-modes.png", "静止、跟随、\n自主切换", "选择此刻适合的角色行动方式。"),
+        ("08-immersive-jinmei-raw.png", "08-companion-jinmei.png", "金妹，\n两种模样的陪伴", "原版与 Q 版，都是熟悉的她。"),
     ]
     for spec in vision_specs:
-        compose_vision(*spec, directory=root / "zh-Hans" / "VisionPro")
+        if args.platform != "iphone":
+            compose_vision(*spec, directory=root / "zh-Hans" / "VisionPro")
 
     english_phone_specs = [
         ("01-chat-raw.png", "01-listens.png", "Someone to listen,\nanytime", "Start with: Today was a long day."),
@@ -164,19 +194,22 @@ def main():
         ("05-memory-raw.png", "05-remembers.png", "A companion who\nremembers", "Preferences and shared moments stay with you."),
     ]
     for spec in english_phone_specs:
-        compose_phone(*spec, directory=root / "en" / "iPhone", brand="炉边·随身")
+        if args.platform != "vision":
+            compose_phone(*spec, directory=root / "en" / "iPhone", brand="炉边·随身")
 
     english_vision_specs = [
-        ("01-hero-raw.png", "01-spatial-chat.png", "Meet your\ncompanion", "Chat with Shenmei in your own space."),
+        ("01-hero-raw.png", "01-spatial-chat.png", "Four companions. A little more to love.", "Original companions, holding their chibi selves."),
         ("02-immersive-kemei-raw.png", "02-companion-kemei.png", "Take it one\nstep at a time", "Kemei helps you find what matters."),
         ("03-immersive-xiaochai-raw.png", "03-companion-xiaochai.png", "The little things\nmatter", "Xiaochai thinks one step ahead."),
         ("04-immersive-shenmei-raw.png", "04-companion-shenmei.png", "A little joy in\nan ordinary day", "Trade a small story with Shenmei."),
         ("05-gesture-guide-raw.png", "05-gesture-interaction.png", "Say hello\nwith a wave", "Speak, wave, and connect with hand gestures."),
         ("06-avatar-studio-raw.png", "06-character-workshop.png", "Make your\ncompanion yours", "Choose her style, hair, colors, and voice."),
         ("07-movement-mode-raw.png", "07-movement-modes.png", "Stay, follow,\nor explore", "Choose how your companion moves with you."),
+        ("08-immersive-jinmei-raw.png", "08-companion-jinmei.png", "Meet Jinmei,\nbig and small", "Original or chibi. The same familiar companion."),
     ]
     for spec in english_vision_specs:
-        compose_vision(*spec, directory=root / "en" / "VisionPro", brand="炉边")
+        if args.platform != "iphone":
+            compose_vision(*spec, directory=root / "en" / "VisionPro", brand="炉边")
 
 
 if __name__ == "__main__":

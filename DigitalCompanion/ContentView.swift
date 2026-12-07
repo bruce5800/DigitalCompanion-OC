@@ -11,6 +11,9 @@ import RealityKitContent
 import CompanionCore
 
 struct ContentView: View {
+    // Reuse the real chat UI in the calibrated Debug-only store scene.
+    var isStoreChatAttachment = false
+
 
     @Environment(AppModel.self) private var appModel
     @Environment(\.openWindow) private var openWindow
@@ -49,6 +52,7 @@ struct ContentView: View {
                         Text(LocalizedStringKey(appModel.currentPersona?.name ?? "数字伙伴"))
                             .font(.title2)
                             .fontWeight(.bold)
+                            .fixedSize(horizontal: isStoreChatAttachment, vertical: false)
                     }
                 }
                 .menuStyle(.borderlessButton)
@@ -193,11 +197,11 @@ struct ContentView: View {
             .padding(.vertical, 6)
         }
         #if DEBUG
-        .opacity(ScreenshotDemoData.isEnabled && ScreenshotDemoData.route == "avatar-studio" ? 0 : 1)
+        .opacity(ScreenshotDemoData.isEnabled && ["avatar-studio", "lineup", "hug-study"].contains(ScreenshotDemoData.route ?? "") ? 0 : 1)
         #endif
         .toolbar {
             #if DEBUG
-            if !(ScreenshotDemoData.isEnabled && ScreenshotDemoData.route == "avatar-studio") {
+            if !isStoreChatAttachment && !(ScreenshotDemoData.isEnabled && ["avatar-studio", "lineup", "hug-study"].contains(ScreenshotDemoData.route ?? "")) {
                 ToolbarItemGroup(placement: .bottomOrnament) {
                     ToggleImmersiveSpaceButton()
                 }
@@ -240,10 +244,10 @@ struct ContentView: View {
         }
         #if DEBUG
         .task {
-            guard ScreenshotDemoData.isEnabled, !didOpenScreenshotRoute else { return }
+            guard !isStoreChatAttachment, ScreenshotDemoData.isEnabled, !didOpenScreenshotRoute else { return }
             didOpenScreenshotRoute = true
             switch ScreenshotDemoData.route {
-            case "hero", "immersive", "conversation", "gesture-guide", "movement":
+            case "hero", "lineup", "pair", "hug-study", "immersive", "conversation", "gesture-guide", "movement":
                 dismissWindow(id: "avatarStudio")
                 showGestureGuide = false
                 let action = switch ScreenshotDemoData.route {
@@ -260,6 +264,9 @@ struct ContentView: View {
                 guard case .opened = await openImmersiveSpace(id: appModel.immersiveSpaceID) else {
                     appModel.immersiveSpaceState = .closed
                     return
+                }
+                if ["hug-study", "pair"].contains(ScreenshotDemoData.route ?? "") {
+                    dismissWindow(id: "main")
                 }
                 if ScreenshotDemoData.route == "movement" {
                     appModel.movementMode = .autonomous

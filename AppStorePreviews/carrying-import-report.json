@@ -1,0 +1,84 @@
+{
+  "sourceMotion": "/Users/lizhuolun/Documents/blender模型2/通用/Carrying.fbx",
+  "sourceSHA256": "ded6c829b0279d3802e9822e7215ba25318740056b6d09309531289d2bc93584",
+  "fps": 30,
+  "duration": 10.0,
+  "characters": [
+    {
+      "persona": "shenmei",
+      "clip": "Packages/RealityKitContent/Sources/RealityKitContent/shenmei/shenmei_carrying.usdc",
+      "frames": 301,
+      "duration": 10.0,
+      "mappedJoints": 65,
+      "joints": 87,
+      "sampleFrame": 15,
+      "wrists": [
+        0.002617634999869417,
+        0.6350130183111871,
+        0.10559117904566603
+      ],
+      "floorCorrectionRange": [
+        -0.026414215564727783,
+        -0.02356460504233837
+      ],
+      "idleSHA256": "83985fa6759af5c28fc08210589ae4942522b3f3805bfcca8013c973189201da"
+    },
+    {
+      "persona": "kemei",
+      "clip": "Packages/RealityKitContent/Sources/RealityKitContent/kemei/kemei_carrying.usdc",
+      "frames": 301,
+      "duration": 10.0,
+      "mappedJoints": 51,
+      "joints": 748,
+      "sampleFrame": 15,
+      "wrists": [
+        -0.001955276865280943,
+        0.6106490591178623,
+        0.14537004521971808
+      ],
+      "floorCorrectionRange": [
+        -0.0358851482678233,
+        -0.0312764936760459
+      ],
+      "idleSHA256": "2cb267c5a3e3531e29dbef196ee9c9f3d8fc71f130406c510537f9aaeaadf3cb"
+    },
+    {
+      "persona": "xiaochai",
+      "clip": "Packages/RealityKitContent/Sources/RealityKitContent/xiaochai/xiaochai_carrying.usdc",
+      "frames": 301,
+      "duration": 10.0,
+      "mappedJoints": 22,
+      "joints": 47,
+      "sampleFrame": 15,
+      "wrists": [
+        -0.011886836098596747,
+        0.633916936941439,
+        0.2033865774815909
+      ],
+      "floorCorrectionRange": [
+        0.007556031458079815,
+        0.013748844154179096
+      ],
+      "idleSHA256": "f18c650e1af0cc2618bd68068254116894ad18ff5de16c8fc8067a5ea542556f"
+    },
+    {
+      "persona": "jinmei",
+      "clip": "Packages/RealityKitContent/Sources/RealityKitContent/jinmei/jinmei_carrying.usdc",
+      "frames": 301,
+      "duration": 10.0,
+      "mappedJoints": 22,
+      "joints": 53,
+      "sampleFrame": 15,
+      "wrists": [
+        0.002213436224091682,
+        0.6023370572726254,
+        0.16693188405722387
+      ],
+      "floorCorrectionRange": [
+        -0.036212626844644547,
+        -0.03313132002949715
+      ],
+      "idleSHA256": "256f930fa3f5fef7ffdb3376e9d2ceaefd410af55fee5a742726126a34705bce"
+    }
+  ]
+}

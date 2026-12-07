@@ -1,0 +1,35 @@
+深妹左眼上睫毛遮挡修复
+====================
+位置经用户确认：照片右侧，角色自身左眼；不是照片左侧的红褐色区域。
+症状是黑色睫毛被肤色壳盖住，不是简单的色相偏差。
+
+来源：Packages/RealityKitContent/Sources/RealityKitContent/shenmei
+交付：/Users/lizhuolun/Documents/blender模型2/深妹/App交付/v001_左眼睫毛遮挡修复
+最终资源：App资源_v4；App资源、v2、v3 是未接入的实验候选。
+
+处理
+----
+从原生左眼内轮廓拟合上弧，建立约1.4mm宽的平滑窄睫毛带；沿正面射线
+贴合实际遮挡的肤色表面，并保留0.4mm微小间隙，避免再次被肤色小面片打断。
+新增1032点/1792三角的小网格，不涂改图片，也不整片染黑眼皮。
+由承载肤色面片的重心坐标插值UV、法线、蒙皮与所有有效表情偏移，
+新睫毛随现有闭眼、微笑、单眼眨眼等形态同步运动。
+所有原网格、UV、法线、材质分区、蒙皮、骨骼、口型和动作数据保持原样。
+未改角色右眼、任何贴图、尾巴或Q版。只在共享 idle 锚点新增修复网格和材质，
+11个动作薄层原始字节不变，12动作均继承修复。
+
+检查
+----
+12动作保护范围回归通过；原有所有网格/BlendShape/Skel/Animation属性和关系逐项一致。
+12动作RealityKit加载/播放/克隆/面部权重驱动测试通过。
+正面、双眼、左眼近景及左右斜侧视角：睁眼/闭眼/微笑/单眼共16张预览。
+这不等同于 visionOS 真机复测；新安装后仍应实机看原问题位置。
+
+工具
+----
+tools/repair_shenmei_left_upper_lash.py
+tests/check_shenmei_lash_repair.py
+tests/render_shenmei_lash_repair.swift
+tests/verify_shenmei_lash_repair.swift
+重现应从“修复前App资源备份”出发，使用 --source <备份> --output <新目录>。
+不能用已有修复版重复叠加。

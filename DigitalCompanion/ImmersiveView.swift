@@ -43,8 +43,12 @@ struct ImmersiveView: View {
     /// 每次 sceneService 变化时做增量 diff。
     @State private var sceneOverlay = SceneOverlayRenderer()
 
+    #if DEBUG
+    @State private var hugPreview = StoreHugPreview()
+    #endif
+
     var body: some View {
-        RealityView { content in
+        RealityView { content, attachments in
             isSceneActive = true
             isSwitching = true
             defer { isSwitching = false }
@@ -98,6 +102,70 @@ struct ImmersiveView: View {
             fillLight.look(at: SIMD3<Float>(0, 1.0, -2.0), from: fillLight.position, relativeTo: nil)
             content.add(fillLight)
 
+            #if DEBUG
+            if ScreenshotDemoData.isEnabled, ScreenshotDemoData.route == "hug-study" {
+                await hugPreview.install(into: content, appModel: appModel)
+                return
+            }
+            // Store captures use the actual shipped meshes, not illustrated stand-ins.
+            // Keep this staging separate from normal single-character interaction.
+            if ScreenshotDemoData.isEnabled,
+               ["lineup", "pair"].contains(ScreenshotDemoData.route ?? "") {
+                if ScreenshotDemoData.route == "pair", let chat = attachments.entity(for: "storeChat") {
+                    chat.position = [-1.55, 0.95, -1.30]
+                    chat.scale = .init(repeating: 1.6)
+                    content.add(chat)
+                }
+                let lineup = ScreenshotDemoData.route == "lineup"
+                let personas = lineup ? ["shenmei", "kemei", "xiaochai", "jinmei"] : [ScreenshotDemoData.personaID]
+                for (index, persona) in personas.enumerated() {
+                    // Stage on the unobstructed floor IN FRONT of the sofa.
+                    // Furniture must stay behind the feet, never across the sightline.
+                    let center: Float = lineup ? Float(index) * 0.68 - 1.05 : 0.50
+                    let placements: [(String, Float)] = lineup
+                        ? [(persona, Float(-0.16)), (persona + "q", Float(0.15))]
+                        : [(persona, Float(-0.35)), (persona + "q", Float(0.35))]
+                    for (variant, offset) in placements {
+                        let asset = variant + "_idle"
+                        guard let model = await appModel.loadModel(fileName: asset) else { continue }
+                        model.scale = SIMD3<Float>(repeating: AppModel.immersiveModelScale(for: asset) * (lineup ? 0.72 : 0.90))
+                        let chibi = variant.hasSuffix("q")
+                        model.position = [center + offset - 0.55, 0, (lineup ? -1.35 : -1.45) + (chibi ? 0.18 : 0)]
+                        // Face the calibrated lens without changing the asset's
+                        // existing basis (notably Shenmei Q's Z-up conversion).
+                        let lensYaw = atan2(Float(-0.5) - model.position.x, Float(0.65) - model.position.z)
+                        model.orientation = simd_quatf(angle: lensYaw, axis: [0, 1, 0]) * model.orientation
+                        content.add(model)
+                        // Freeze one reproducible idle pose so localized captures match.
+                        if let animation = model.availableAnimations.first {
+                            let playback = model.playAnimation(animation)
+                            playback.pause()
+                            playback.time = 0.5
+                        }
+                        // Skinned visualBounds includes the REST-pose envelope, which
+                        // extends below the actual feet. Using its min.y lifts idle
+                        // characters into the air. These are posed vertex minima at
+                        // idle t=0.5 s, in asset meters (see verify_capture_floor.py).
+                        let posedMinimumY: [String: Float] = [
+                            "shenmei": 0.0009520563, "shenmeiq": -0.007563606,
+                            "kemei": -0.0000001227, "kemeiq": -0.0000002294,
+                            "xiaochai": 0.0004013303, "xiaochaiq": -0.0000003789,
+                            "jinmei": 0.0007380283, "jinmeiq": -0.023677267
+                        ]
+                        model.position.y = -(posedMinimumY[variant] ?? 0) * model.scale.y
+                        func enableContactShadows(_ entity: Entity) {
+                            if entity.components.has(ModelComponent.self) {
+                                entity.components.set(GroundingShadowComponent(castsShadow: true))
+                            }
+                            for child in entity.children { enableContactShadows(child) }
+                        }
+                        enableContactShadows(model)
+                    }
+                }
+                return
+            }
+            #endif
+
             // 加载默认动画
             let initialAnimation = appModel.selectedAnimation
             let initialAsset = appModel.selectedModelAssetName
@@ -113,7 +181,11 @@ struct ImmersiveView: View {
             Task {
                 await appModel.trackingService.startTracking()
             }
-        } update: { content in
+        } update: { content, attachments in
+            #if DEBUG
+            if ScreenshotDemoData.isEnabled,
+               ["lineup", "pair", "hug-study"].contains(ScreenshotDemoData.route ?? "") { return }
+            #endif
             guard let anchor = content.entities.first(where: { $0.name == "characterAnchor" }) else {
                 return
             }
@@ -187,6 +259,17 @@ struct ImmersiveView: View {
                     lastHandledGesture = .none
                 }
             }
+        } attachments: {
+            #if DEBUG
+            if ScreenshotDemoData.isEnabled, ScreenshotDemoData.route == "pair" {
+                Attachment(id: "storeChat") {
+                    ContentView(isStoreChatAttachment: true)
+                        .environment(appModel)
+                        .frame(width: 600, height: 800)
+                        .glassBackgroundEffect()
+                }
+            }
+            #endif
         }
         .gesture(
             TapGesture().targetedToAnyEntity().onEnded { _ in
@@ -199,6 +282,9 @@ struct ImmersiveView: View {
             }
         )
         .onDisappear {
+            #if DEBUG
+            hugPreview.stop()
+            #endif
             isSceneActive = false
             frameSubscription?.cancel()
             facialDriver = nil

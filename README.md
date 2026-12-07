@@ -18,7 +18,7 @@
 
 <table>
   <tr>
-    <td><a href="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png"><img src="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png" alt="Vision Pro 空间角色对话" width="460"></a></td>
+    <td><a href="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png"><img src="AppStorePreviews/zh-Hans/VisionPro/01-spatial-chat.png" alt="Vision Pro 原版与 Q 版角色展示" width="460"></a></td>
     <td><a href="AppStorePreviews/zh-Hans/VisionPro/05-gesture-interaction.png"><img src="AppStorePreviews/zh-Hans/VisionPro/05-gesture-interaction.png" alt="Vision Pro 手势互动" width="460"></a></td>
   </tr>
   <tr>
