@@ -9,7 +9,7 @@ import SwiftUI
 import AVFoundation
 import CompanionCore
 
-/// API Key 设置界面，支持 Claude、OpenAI、DeepSeek 和 Fish Audio
+/// API Key 设置界面，支持 Claude、自定义接口、DeepSeek、Gemini 和 Fish Audio
 struct APIKeySetupView: View {
 
     @Environment(AppModel.self) private var appModel
@@ -24,6 +24,14 @@ struct APIKeySetupView: View {
     @State private var testing = false
     @State private var testResult: String?
     @State private var deepSeekKey: String = ""
+    @State private var testingClaude = false
+    @State private var claudeTestResult: String?
+    @State private var testingDeepSeek = false
+    @State private var deepSeekTestResult: String?
+    @State private var geminiKey = ""
+    @State private var geminiModel = GeminiAPIConfiguration.defaultModel
+    @State private var testingGemini = false
+    @State private var geminiTestResult: String?
     @State private var fishAudioKey: String = ""
     @State private var fishAudioReferenceID: String = ""
     @State private var selectedProvider: LLMProvider = .claude
@@ -59,16 +67,63 @@ struct APIKeySetupView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section("Claude API Key") {
+                Section {
                     SecureField("sk-ant-...", text: $claudeKey)
                         .textContentType(.password)
                         .autocorrectionDisabled()
-                    Text("从 console.anthropic.com 获取")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Button(testingClaude ? "正在测试…" : "测试连接") {
+                        Task { await testProviderConnection(.claude) }
+                    }
+                    .disabled(testingClaude || claudeKey.isEmpty)
+                } header: {
+                    Text("Claude API Key")
+                } footer: {
+                    VStack(alignment: .leading) {
+                        Text("从 console.anthropic.com 获取")
+                        if let claudeTestResult { Text(claudeTestResult) }
+                    }
+                    .foregroundStyle(.secondary)
                 }
 
-                Section("自定义 Provider") {
+                Section {
+                    SecureField("sk-...", text: $deepSeekKey)
+                        .textContentType(.password)
+                        .autocorrectionDisabled()
+                    Button(testingDeepSeek ? "正在测试…" : "测试连接") {
+                        Task { await testProviderConnection(.deepSeek) }
+                    }
+                    .disabled(testingDeepSeek || deepSeekKey.isEmpty)
+                } header: {
+                    Text("DeepSeek API Key")
+                } footer: {
+                    VStack(alignment: .leading) {
+                        Text("从 platform.deepseek.com 获取")
+                        if let deepSeekTestResult { Text(deepSeekTestResult) }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+
+                Section {
+                    TextField("模型名称", text: $geminiModel)
+                        .autocorrectionDisabled()
+                    SecureField("API Key", text: $geminiKey)
+                        .textContentType(.password)
+                        .autocorrectionDisabled()
+                    Button(testingGemini ? "正在测试…" : "测试 Gemini 连接") {
+                        Task { await testGeminiConnection() }
+                    }
+                    .disabled(testingGemini || !hasGeminiKey || geminiModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } header: {
+                    Text("Gemini")
+                } footer: {
+                    VStack(alignment: .leading) {
+                        Text("从 Google AI Studio 获取 API Key。")
+                        if let geminiTestResult { Text(geminiTestResult) }
+                    }
+                    .foregroundStyle(.secondary)
+                }
+
+                Section {
                     TextField("名称（如 DeepSeek）", text: $customName)
                     TextField("API 地址（HTTPS）", text: $customAddress)
                         .autocorrectionDisabled()
@@ -77,23 +132,18 @@ struct APIKeySetupView: View {
                     SecureField("API Key", text: $openAIKey)
                         .textContentType(.password)
                         .autocorrectionDisabled()
-                    Text("需为 OpenAI 兼容格式服务（chat/completions 接口）。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     Button(testing ? "正在测试…" : "测试连接") {
                         Task { await testConnection() }
                     }
                     .disabled(testing || !customConfiguration.isValid || !hasCustomKey)
-                    if let testResult { Text(testResult).font(.caption) }
-                }
-
-                Section("DeepSeek API Key") {
-                    SecureField("sk-...", text: $deepSeekKey)
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                    Text("从 platform.deepseek.com 获取")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("自定义 Provider")
+                } footer: {
+                    VStack(alignment: .leading) {
+                        Text("需为 OpenAI 兼容格式服务（chat/completions 接口）。")
+                        if let testResult { Text(testResult) }
+                    }
+                    .foregroundStyle(.secondary)
                 }
 
                 // MARK: - TTS 设置
@@ -139,19 +189,19 @@ struct APIKeySetupView: View {
                 }
 
                 if selectedTTSEngine == .fishAudio {
-                    Section("Fish Audio 设置") {
+                    Section {
                         SecureField("API Key", text: $fishAudioKey)
                             .textContentType(.password)
                             .autocorrectionDisabled()
-                        Text("从 fish.audio 获取")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
                         TextField("音色 ID（可选）", text: $fishAudioReferenceID)
                             .autocorrectionDisabled()
-                        Text("在 fish.audio 搜索角色音色，复制 ID 粘贴到此处")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("Fish Audio 设置")
+                    } footer: {
+                        VStack(alignment: .leading) {
+                            Text("从 fish.audio 获取 API Key；音色 ID 可在 fish.audio 搜索角色音色后复制。")
+                        }
+                        .foregroundStyle(.secondary)
                     }
                 }
 
@@ -197,12 +247,15 @@ struct APIKeySetupView: View {
         case .claude: llmKey = claudeKey
         case .openAI: llmKey = openAIKey
         case .deepSeek: llmKey = deepSeekKey
+        case .gemini: llmKey = geminiKey
         }
         let llmReady = (!llmKey.isEmpty && !llmKey.hasPrefix("••••"))
             || KeychainService.load(forAccount: llmAccount) != nil
 
         // Fish Audio Key 不是必须的（会 fallback 到 Apple TTS）
-        return llmReady && (selectedProvider != .openAI || customConfiguration.isValid)
+        return llmReady
+            && (selectedProvider != .openAI || customConfiguration.isValid)
+            && (selectedProvider != .gemini || !geminiModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private var customConfiguration: CustomProviderConfiguration {
@@ -218,11 +271,16 @@ struct APIKeySetupView: View {
         !openAIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var hasGeminiKey: Bool {
+        !geminiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private func loadExistingKeys() {
         let configuration = CustomProviderConfiguration.load()
         customName = configuration.name
         customAddress = configuration.apiAddress
         customModel = configuration.model
+        geminiModel = GeminiAPIConfiguration.loadModel()
         if KeychainService.load(forAccount: KeychainService.claudeAPIKeyAccount) != nil {
             claudeKey = "••••••••已设置"
         }
@@ -231,6 +289,9 @@ struct APIKeySetupView: View {
         }
         if KeychainService.load(forAccount: KeychainService.deepSeekAPIKeyAccount) != nil {
             deepSeekKey = "••••••••已设置"
+        }
+        if KeychainService.load(forAccount: KeychainService.geminiAPIKeyAccount) != nil {
+            geminiKey = "••••••••已设置"
         }
         if KeychainService.load(forAccount: KeychainService.fishAudioAPIKeyAccount) != nil {
             fishAudioKey = "••••••••已设置"
@@ -251,6 +312,10 @@ struct APIKeySetupView: View {
         }
         if !deepSeekKey.isEmpty && !deepSeekKey.hasPrefix("••••") {
             _ = KeychainService.save(key: deepSeekKey, forAccount: KeychainService.deepSeekAPIKeyAccount)
+        }
+        GeminiAPIConfiguration.saveModel(geminiModel)
+        if !geminiKey.isEmpty && !geminiKey.hasPrefix("••••") {
+            _ = KeychainService.save(key: geminiKey, forAccount: KeychainService.geminiAPIKeyAccount)
         }
 
         // 保存 Fish Audio Key
@@ -280,5 +345,49 @@ struct APIKeySetupView: View {
         } catch {
             testResult = "连接失败：\(error.localizedDescription)"
         }
+    }
+
+    private func testGeminiConnection() async {
+        let key = geminiKey.hasPrefix("••••")
+            ? KeychainService.load(forAccount: KeychainService.geminiAPIKeyAccount)
+            : geminiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let key, !key.isEmpty else { return }
+        testingGemini = true
+        geminiTestResult = nil
+        defer { testingGemini = false }
+        do {
+            try await GeminiAPIConfiguration.testConnection(apiKey: key, model: geminiModel)
+            geminiTestResult = "连接成功"
+        } catch {
+            geminiTestResult = "连接失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func testProviderConnection(_ provider: LLMProvider) async {
+        let enteredKey = provider == .claude ? claudeKey : deepSeekKey
+        let key = enteredKey.hasPrefix("••••")
+            ? KeychainService.load(forAccount: provider.keychainAccount)
+            : enteredKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let key, !key.isEmpty else { return }
+        if provider == .claude {
+            testingClaude = true
+            claudeTestResult = nil
+        } else {
+            testingDeepSeek = true
+            deepSeekTestResult = nil
+        }
+        defer {
+            if provider == .claude { testingClaude = false }
+            else { testingDeepSeek = false }
+        }
+        let result: String
+        do {
+            try await LLMServiceFactory.testConnection(provider: provider, apiKey: key)
+            result = "连接成功"
+        } catch {
+            result = "连接失败：\(error.localizedDescription)"
+        }
+        if provider == .claude { claudeTestResult = result }
+        else { deepSeekTestResult = result }
     }
 }

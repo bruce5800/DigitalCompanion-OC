@@ -37,6 +37,13 @@
 "从 console.anthropic.com 获取" = "Get a key from console.anthropic.com";
 "从 platform.openai.com 获取" = "Get a key from platform.openai.com";
 "从 platform.deepseek.com 获取" = "Get a key from platform.deepseek.com";
+"测试连接" = "Test Connection";
+"从 fish.audio 获取 API Key；音色 ID 可在 fish.audio 搜索角色音色后复制。" = "Get an API key from fish.audio; find and copy a voice ID there if needed.";
+"模型名称" = "Model Name";
+"从 Google AI Studio 获取 API Key。" = "Get an API key from Google AI Studio.";
+"测试 Gemini 连接" = "Test Gemini Connection";
+"正在测试…" = "Testing…";
+"连接成功" = "Connection successful";
 "从 fish.audio 获取" = "Get a key from fish.audio";
 "音色 ID（可选）" = "Voice ID (Optional)";
 "在 fish.audio 搜索角色音色，复制 ID 粘贴到此处" = "Find a voice on fish.audio and paste its ID here.";

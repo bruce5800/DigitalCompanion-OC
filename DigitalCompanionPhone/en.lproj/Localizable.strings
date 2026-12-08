@@ -68,6 +68,14 @@
 "发送" = "Send";
 "选择 LLM 服务商" = "Choose an AI Provider";
 "服务商" = "Provider";
+"从 console.anthropic.com 获取" = "Get a key from console.anthropic.com";
+"从 platform.deepseek.com 获取" = "Get a key from platform.deepseek.com";
+"测试连接" = "Test Connection";
+"模型名称" = "Model Name";
+"从 Google AI Studio 获取 API Key。" = "Get an API key from Google AI Studio.";
+"测试 Gemini 连接" = "Test Gemini Connection";
+"正在测试…" = "Testing…";
+"连接成功" = "Connection successful";
 "可以填多个的 Key，切换时不用重填。" = "Add keys for multiple providers so you can switch without entering them again.";
 "今天" = "Today";
 "昨天" = "Yesterday";
