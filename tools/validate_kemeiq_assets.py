@@ -16,6 +16,15 @@ def validate(root):
   for p in stage.Traverse():
    if p.IsA(UsdGeom.Mesh):
     mesh_count+=1;mesh=UsdGeom.Mesh(p);points=np.array(mesh.GetPointsAttr().Get());ix=np.array(mesh.GetFaceVertexIndicesAttr().Get());assert np.isfinite(points).all() and ix.max()<len(points);binding=UsdSkel.BindingAPI(p);w=np.array(binding.GetJointWeightsPrimvar().Get());size=binding.GetJointWeightsPrimvar().GetElementSize();assert abs(w.reshape(-1,size).sum(1)-1).max()<2e-4
+    if p.GetName() in ['Body_Clothing','Skirt_Decor','Head_Ornaments']:
+     offset=p.GetAttribute('companion:garmentBackShellOffset').Get();assert offset is not None and abs(offset-.0004)<1e-8, 'Missing garment surface separation'
+     n=len(points)//2;tri=ix.reshape(-1,3);half=len(tri)//2
+     assert np.array_equal(tri[half:]-n,tri[:half,::-1])
+     normals=np.array(mesh.GetNormalsAttr().Get());assert np.array_equal(normals[n:],-normals[:n])
+     assert np.allclose(np.linalg.norm(points[n:]-points[:n],axis=1),offset,atol=1e-7)
+     for target in binding.GetBlendShapeTargetsRel().GetTargets():
+      shape=UsdSkel.BlendShape(stage.GetPrimAtPath(target));ids=np.array(shape.GetPointIndicesAttr().Get());v=np.array(shape.GetOffsetsAttr().Get());h=len(ids)//2
+      assert np.array_equal(ids[h:]-n,ids[:h]) and np.array_equal(v[h:],v[:h]), 'Back shell corrective missing'
     names=list(binding.GetBlendShapesAttr().Get() or []);face_names.update(n for n in names if n.startswith(('viseme_','expr_')))
     if any(n.startswith(('viseme_','expr_')) for n in names):facial_meshes.append(p.GetName())
   assert len(face_names)==13 and len(facial_meshes)==3,(face_names,facial_meshes)

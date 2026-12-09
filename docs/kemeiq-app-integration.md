@@ -30,3 +30,23 @@ bash tests/run_shenmeiq_checks.sh /absolute/path/to/built/RealityKitContent_Real
 ## 边界
 
 保留已获认可的首版表情和坐姿外观及已记录接触残余；弹簧是烘焙骨动画，不是完整布料碰撞。开发侧未替代 Vision Pro 真机体验验收。接入本身未调用付费 API，原版角色资源未改。
+
+## 2026-12-09：服装表面闪烁修复（v002）
+
+用户在App高角度视图看到衣服及裙饰出现碎片状闪烁。定位到旧导出器将 `Body_Clothing`、`Skirt_Decor`、`Head_Ornaments` 的反向三角面写在与正面完全相同的顶点上，也共享正面法线。在RealityKit中可复现大面积不稳定明暗斑块。
+
+当前App共享 `kemeiq_idle.usdc` 已将这三部分的反面分离为独立顶点，沿顶点法线内移0.4毫米并使用反向法线，消除零间距反面。正面顶点、UV、材质和贴图不改，内层蒙皮权重完全复制；坐姿裙装形态键的稀疏索引和位移同步扩展到内层。三角面总数不增加。11个薄动画层逐字不变，66骨骼、12动作、3面部集合及App缩放不变；原版克妹与其他角色资源未改。原生blend不覆写，此问题及修复发生于App USD导出阶段。
+
+重建时 `tools/export_kemeiq_assets.py` 自动调用 `tools/repair_kemeiq_garment_surfaces.py`；不要对已修复资产重复操作。校验器检查内层间距、反向法线及坐姿形态键双层一致，防止以后重导出复发。
+
+验证：12动作RealityKit加载/播放/seek、口型、眨眼、模板隔离及衣裙修正检查通过。额外用RealityKit渲染修前/后3个高角度视图、16个动画/视点样本及坐姿，修后明暗斑块明显消失。不将该检查视为完整衣物碰撞或Vision Pro真机验收。
+
+备份、回归报告、检查图及动态对比：
+`/Users/lizhuolun/Documents/blender模型2/Q版形象开发/克妹/v001/App交付/v002_garment_surfaces_2026-12-09/`
+
+```sh
+python3 tests/check_kemeiq_garment_surfaces.py /absolute/before_app_assets /absolute/usdc --report /absolute/preservation_regression.json
+bash tests/run_kemeiq_checks.sh /absolute/usdc
+```
+
+本次修复后的visionOS模拟器App构建成功；实际构建包内12动作再次通过RealityKit回归，打包资产SHA与工作区一致。未自动安装真机。

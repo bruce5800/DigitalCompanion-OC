@@ -5,6 +5,7 @@ The seated garment corrective stays animated and must not be zeroed by facial wr
 from pathlib import Path
 import argparse,importlib.util,json,numpy as np
 from scipy.spatial.transform import Rotation,Slerp
+from repair_kemeiq_garment_surfaces import GARMENTS, separate_back_shell
 from pxr import Usd,UsdGeom,UsdSkel,UsdShade,Sdf,Vt,Gf
 CLIPS={'idle','happy','head_nod_yes','look_around','sad_idle','shaking_head_no','sitting_idle','talking','thankful','thinking','walking','waving'}
 def sample(src,animation,prefixes):
@@ -57,6 +58,7 @@ def build(args):
   mesh=m.build_mesh(stage,src,parts,label,mats)
   if label in ['Hair_Main','Hair_FrontLocks']:reverse_faces(mesh,True)
   elif label in ['Skirt_Decor','Head_Ornaments','Body_Clothing','Mouth_Interior','Blink_Lash']:reverse_faces(mesh)
+  if label in GARMENTS:separate_back_shell(mesh)
  report=[]
  for clip,g in sorted(sources.items(),key=lambda v:v[0]!='idle'):
   j,p,r=m.skel_info(g);assert j==names and np.allclose(r,rest,atol=2e-6);rot,trans,scale=sample(g,g.g['animations'][0],p)
